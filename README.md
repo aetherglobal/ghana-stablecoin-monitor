@@ -15,6 +15,12 @@ Quidax is one venue, not a composite Ghana market rate. The app never silently s
 
 The **recorded market intelligence** area contains explicitly labelled initial December 2026 snapshots and lets you manually add quotes and benchmarks, import historical CSV records, and export JSON/CSV. Your manual entries remain in browser storage. The live exchange data is not silently mixed with recorded composite observations. Once Mansa is configured, use “Record latest composite observation” to add a sourced index point.
 
+## Bloomberg USD/GHS spot (manual)
+
+In the market panel choose **Enter quote** beside **Bloomberg USD/GHS spot**. Copy the GHS price per US dollar from your authorized USDGHS Curncy display and enter its observation date and time in GMT (Accra), including for a delayed quote. Choose **Save quote**. Use **Update quote** to edit the price and time or **Clear quote** to remove it.
+
+The dashboard stores the latest quote in this browser for this origin. It stays separate from exports, API responses, the official Bank of Ghana rate and composite history. There is no automatic Bloomberg connection. After five minutes the quote remains visible as stale. The comparison is (Quidax USDT/GHS midpoint ÷ Bloomberg USD/GHS spot − 1) × 100. It is hidden when the Bloomberg quote expires or the Quidax midpoint is missing or no longer current. The five-minute window matches the exchange freshness policy.
+
 ## Local session with a hidden Mansa prompt
 
 Install Node.js 22 or newer. From the extracted repository folder, run the following in an interactive terminal on your computer.
