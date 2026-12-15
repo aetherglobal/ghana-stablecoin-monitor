@@ -22,6 +22,10 @@
 <div><span>Premium vs. Bank of Ghana</span><strong id="mansaBogPremium">—</strong><span id="mansaBogRate">Waiting for rate</span></div>
 <div><span>Premium vs. Bloomberg</span><strong id="mansaBbPremium">—</strong><span id="mansaBbRate">Enter a spot quote above</span></div>
 </div><p class="bodycopy" id="mansaDetail">Enable the licensed Mansa data API via a server-side secret. The direct exchange ticker above is independent of the composite index.</p><button class="text-button" id="recordMansa" disabled>Record latest composite observation</button></article></div>
+<article class="panel" id="monieratePanel" hidden>
+<div class="panel-head"><div><h2>Monierate USDT/GHS</h2><p id="monierateNote"></p></div><a href="https://docs.monierate.com/api-reference/rates/platforms" target="_blank" rel="noopener">API guide</a></div>
+<div style="overflow-x:auto"><table><thead><tr><th>Platform</th><th>Mode</th><th>Buy (GHS)</th><th>Sell (GHS)</th><th>Updated</th><th>Status</th></tr></thead><tbody id="monierateRows"></tbody></table></div>
+</article>
 <div class="section-head"><h2>Recorded market intelligence</h2><span class="tag amber">Historical / manual</span></div>
 <div class="notice" id="freshness"><span class="notice-icon">i</span><div><strong>Recorded snapshots, not live prices</strong><span>Historical benchmark and saved provider quotations are retained independently of the live exchange feed.</span></div><button class="text-button" data-go="sources">Manage sources</button></div>
 <div class="metrics" id="metrics"></div>

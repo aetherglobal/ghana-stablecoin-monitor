@@ -16,21 +16,24 @@ process.env.PORT='3000';
 const silent=new Writable({write(_chunk, _encoding, done){done();}});
 const prompt=createInterface({input:stdin,output:silent,terminal:true,historySize:0});
 prompt.on('SIGINT',()=>prompt.close());
-let key;
+async function readKey(provider){
+  stdout.write(provider+' API key (hidden, session only). Paste and press Enter, or press Enter to skip: ');
+  const key=(await prompt.question('')).trim();
+  stdout.write('\n');
+  if (key && !/^[\x21-\x7E]+$/.test(key)) {
+    throw Error('Invalid key format. Paste only the API key, without spaces.');
+  }
+  const name=provider.toUpperCase();
+  process.env[name+'_ENABLED']=key?'true':'false';
+  process.env[name+'_API_KEY']=key;
+  console.log(provider+(key?' enabled. Open the dashboard to check its status.':' disabled for this session.'));
+}
 try {
-  stdout.write('Mansa API key (hidden, session only). Paste and press Enter, or press Enter to skip: ');
-  key=(await prompt.question('')).trim();
+  await readKey('Mansa');
+  if(process.argv.includes('--monierate'))await readKey('Monierate');
 } finally {
   prompt.close();
-  stdout.write('\n');
+  stdin.pause();
 }
-stdin.pause();
-if (key && !/^[\x21-\x7E]+$/.test(key)) {
-  console.error('Invalid key format. Paste only the API key, without spaces.');
-  process.exit(1);
-}
-process.env.MANSA_ENABLED=key?'true':'false';
-process.env.MANSA_API_KEY=key;
-console.log(key?'Mansa enabled. Open the dashboard to check its status.':'Mansa disabled for this session.');
 console.log('Press Ctrl+C to stop the monitor.');
 await import('../src/server.mjs');

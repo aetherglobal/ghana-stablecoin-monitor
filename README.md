@@ -60,7 +60,13 @@ Visit **http://127.0.0.1:3000**. The service binds to loopback by default. The d
 3. Configure `MANSA_ENABLED=true` and `MANSA_API_KEY=<your key>`, then restart or redeploy.
 4. Return to the dashboard. The Mansa card will show **Current** only when the GHS USDT response is valid, its confidence is `ok` and its source timestamp is within the configured threshold. The provider's plan determines entitlement; this integration does not claim to provide a licensed data feed without a key.
 
-Monierate is a potential additional venue-level feed; this release does not invent its response schema or pretend to connect it. Confirm licensed API access before adding the adapter. 
+## Optional Monierate platform quotes
+
+Use `npm run local:monierate` to enter Mansa first and Monierate second. Press Enter at either hidden prompt to skip it. Paste the raw key without a prefix. The launcher keeps keys in memory until exit. The regular `npm run local` command only prompts for Mansa. For `npm start` use an untracked .env with MONIERATE_ENABLED=true and MONIERATE_API_KEY set locally.
+
+The server sends the [api_key header](https://docs.monierate.com/authentication) to the [platforms endpoint](https://docs.monierate.com/api-reference/rates/platforms) for ticker usdtghs, at most once a minute per process during normal polling. Monierate describes this endpoint as non-billable. Confirm current terms with your account. Market availability varies. HTTP 400 may mean the ticker is unavailable. For 401 or 403 check the key and account permissions. An empty or invalid response yields no price.
+
+The panel above recorded history shows provider buy and sell fields as supplied. Confirm direction before using them. Each quote expires after five minutes based on last_updated. These quotes stay separate from the calculator, history, and composite pricing. The server keeps licensed responses in process memory and excludes them from the shared Worker cache. Only enable on private installations authorized by your licence.
 
 ## Deployment
 
@@ -183,4 +189,4 @@ The Worker smoke test deliberately simulates HTTP 403 without calling providers.
 
 ### Proposed follow-up
 
-Evaluate Monierate under a licence that explicitly covers venue identities, USDT/GHS bid and ask conventions, source timestamps, redistribution, rate limits and historical retention. Validate it as a separate series before considering any composite. For durable history use a scheduled authenticated collector and PostgreSQL with a unique key on provider, venue, instrument, observation type and source time. Store retrieval time, quality, units and provenance separately. Keep manual entries in a distinct access-controlled table. Agree retention with licensors and test backup restoration before rollout. Neither integration is included here.
+Before broader use, verify that your Monierate licence covers venue identities, USDT/GHS bid and ask conventions, source timestamps, redistribution, rate limits and historical retention. Verify live USDT/GHS coverage before relying on the feed. For durable history use a scheduled authenticated collector and PostgreSQL with a unique key on provider, venue, instrument, observation type and source time. Store retrieval time, quality, units and provenance separately. Keep manual entries in a distinct access-controlled table. Agree retention with licensors and test backup restoration before rollout. Durable history is not included.

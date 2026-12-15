@@ -10,6 +10,7 @@ const statusText={current:'Current',retrieved:'Retrieved just now',stale:'Stale'
 let latestData=null, busy=false, active=true, lastFetch=null;
 function tag(id,state){let x=el(id);x.textContent=statusText[state]||'Connecting';x.className='tag '+(state==='current'||state==='retrieved'?'good':'amber')}
 // Age against the server clock even when automatic polling is paused.
+let lastMonierateCheck=0;
 function expireQuotes(){
  if(!latestData)return;
  const now=Date.parse(latestData.generatedAt)+Math.max(0,Date.now()-lastFetch);
@@ -21,6 +22,11 @@ function expireQuotes(){
    }
  }
  if(changed)render();
+ else if(latestData.sources.monierate?.status==='current'&&latestData.sources.monierate.data.platforms.some(q=>{
+   const expiry=Date.parse(q.expiresAt);
+   return expiry<=now&&expiry>lastMonierateCheck;
+ }))renderMonierate();
+ lastMonierateCheck=now;
 }
 function ready(source){return source?.status==='current'&&source.data}
 // A manually observed FX reference is independent of the live API and workspace exports.
@@ -107,7 +113,27 @@ function depth(){const source=latestData?.sources?.book,book=source?.data;tag('b
  const result='Estimated '+(side==='sell'?'proceeds':'cost')+': GH₵'+fmt(total,2)+' · VWAP '+cash(total/filled)+' / USDT. '+(remaining>1e-9?'Partial fill: '+fmt(filled)+' of '+fmt(amount)+' USDT.':'Full amount visible in sampled levels.');
  set('depthResult',result);
 }
+function renderMonierate(){
+ const feed=latestData?.sources?.monierate;
+ const panel=el('monieratePanel');
+ panel.hidden=!feed||feed.status==='not-configured';
+ if(panel.hidden)return;
+ const now=Date.parse(latestData.generatedAt)+Math.max(0,Date.now()-lastFetch);
+ const rows=el('monierateRows');
+ rows.replaceChildren();
+ const reason=feed.error==='upstream HTTP 400'?'USDT/GHS may be unavailable.':
+   ['upstream HTTP 401','upstream HTTP 403'].includes(feed.error)?'Check the Monierate key and account access.':feed.error;
+ set('monierateNote',(!feed.data||feed.status==='stale'?'No current quotes. ':'')+
+   (reason?reason+' ':'')+'Buy and sell follow Monierate’s labels. Times are in GMT.');
+ for(const quote of feed.data?.platforms??[]){
+   const row=rows.insertRow();
+   const current=feed.status==='current'&&now<Date.parse(quote.expiresAt);
+   for(const value of [quote.code,quote.mode,cash(quote.buy),cash(quote.sell),when(quote.time),current?'Current':'Stale'])
+     row.insertCell().textContent=value;
+ }
+}
 function render(){
+ renderMonierate();
  const sources=latestData?.sources??{}, q=sources.quidax, b=sources.bog, m=sources.mansa, t=q?.data,o=b?.data;
  const qReady=ready(q), bReady=ready(b);
  const label=el('liveStatus');label.className='connection '+(qReady?'live':'error');label.innerHTML='<i></i>';label.append(document.createTextNode(qReady?'Exchange feed current':q?.status==='stale'?'Stale exchange feed':'Exchange feed unavailable'));

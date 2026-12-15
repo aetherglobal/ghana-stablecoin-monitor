@@ -77,3 +77,38 @@ test('network diagnostics never expose credentials or proxy URLs',async()=>{
   assert.equal(response.sources.bog.error,'upstream connection failed');
   assert.ok(!JSON.stringify(response).includes('private proxy details'));
 });
+
+test('Monierate isolates credentials and preserves per-platform labels and timestamps',async()=>{
+  const options=[];
+  const shared=new Map();
+  const service=createMarketService({clock:()=>ts,cache:shared,fetcher:async(url,opts)=>{
+    options.push([url,opts]);
+    if(url!==SOURCES.monierate)return new Response('',{status:403});
+    return Response.json({status:'success',data:{ticker:'USDTGHS',platforms:[
+      {code:'old',buy:12,sell:11,last_updated:ts-400000},
+      {code:'sample',buy:12.3,sell:12,rate_mode:'automated',last_updated:ts},
+      {code:'invalid',buy:12}
+    ]}});
+  }});
+  assert.equal((await service()).sources.monierate.status,'not-configured');
+  const response=await service({MONIERATE_ENABLED:'true',MONIERATE_API_KEY:'test-only-key'});
+  const feed=response.sources.monierate;
+  assert.equal(feed.status,'current');
+  assert.equal(feed.data.platforms.length,2);
+  assert.equal(feed.data.platforms[0].buy,12.3);
+  assert.ok(Date.parse(feed.data.platforms[1].expiresAt)<ts);
+  assert.equal(shared.has('monierate'),false);
+  assert.ok(!JSON.stringify(response).includes('test-only-key'));
+  for(const [url,opts] of options){
+    assert.equal(opts.headers.api_key,url===SOURCES.monierate?'test-only-key':undefined);
+    if(url===SOURCES.monierate)assert.equal(opts.redirect,'error');
+  }
+});
+test('Monierate rejects other currency pairs and empty platform lists',async()=>{
+  for(const data of [{ticker:'usdtngn',platforms:[{code:'a',buy:1,last_updated:ts}]},{ticker:'usdtghs',platforms:[]}]){
+    const service=createMarketService({clock:()=>ts,fetcher:async url=>url===SOURCES.monierate?
+      Response.json({status:'success',data}):new Response('',{status:403})});
+    const result=await service({MONIERATE_ENABLED:'true',MONIERATE_API_KEY:'dummy'});
+    assert.equal(result.sources.monierate.status,'unavailable');
+  }
+});

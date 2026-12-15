@@ -2,12 +2,14 @@ export const SOURCES = Object.freeze({
   quidax: 'https://openapi.quidax.io/exchange-open-api/api/v1/markets/tickers/usdtghs',
   book: 'https://openapi.quidax.io/exchange-open-api/api/v1/markets/usdtghs/depth?limit=20',
   bog: 'https://www.bog.gov.gh/treasury-and-the-markets/daily-interbank-fx-rates/',
+  monierate: 'https://api.monierate.com/core/rates/platforms.json?ticker=usdtghs',
   mansa: 'https://mansaapi.com/api/v1/stablecoins/rates/GHS'
 });
 export const DOCUMENTATION = Object.freeze({
   quidax:'https://docs.quidax.io/reference/fetch-a-market-ticker',
   book:'https://docs.quidax.io/reference/fetch-depth-data-for-a-market',
   bog:SOURCES.bog,
+  monierate:'https://docs.monierate.com/api-reference/rates/platforms',
   mansa:'https://www.mansamarkets.com/stablecoins/methodology'
 });
 const numeric = x => typeof x==='number'||(typeof x==='string'&&x.trim()!=='');
@@ -73,6 +75,22 @@ export function parseBog(html,retrievedAt) {
   if(!found.length)throw Error('USD/GHS reference row not found or invalid');
   return found.sort((a,b)=>b.date.localeCompare(a.date))[0];
 }
+export function parseMonierate(j,retrievedAt){
+  const data=j?.data;
+  if(j?.status!=='success'||data?.ticker?.toLowerCase()!=='usdtghs'||!Array.isArray(data.platforms))
+    throw Error('unexpected Monierate market');
+  const platforms=[];
+  for(const row of data.platforms){
+    const time=validatedTime(row?.last_updated,retrievedAt);
+    const buy=positive(row?.buy),sell=positive(row?.sell);
+    if(!time||(!buy&&!sell)||typeof row?.code!=='string'||!row.code.trim())continue;
+    const mode=['manual','automated'].includes(row.rate_mode)?row.rate_mode:'unknown';
+    platforms.push({code:row.code.trim(),mode,buy,sell,time,expiresAt:new Date(Date.parse(time)+POLICY.monierate.maxAge).toISOString()});
+  }
+  if(!platforms.length)throw Error('no timestamped Monierate quotes');
+  platforms.sort((a,b)=>b.time.localeCompare(a.time));
+  return {time:platforms[0].time,retrievedAt,platforms,source:'Monierate USDT/GHS',url:DOCUMENTATION.monierate};
+}
 export function parseMansa(j,retrievedAt){
   const x=j?.data??j;
   if(x.currency!=='GHS'||x.stablecoin!=='USDT'||x.confidence!=='ok')throw Error('no valid consensus in Mansa response');
@@ -91,7 +109,7 @@ export function estimateFill(book,side,amount) {
   }
   return {requested:Number(amount),filled,remaining:Math.max(0,remaining),total,vwap:filled?total/filled:null,complete:remaining<1e-9};
 }
-export const POLICY = Object.freeze({quidax:{ttl:60_000,maxAge:5*60_000},book:{ttl:60_000,maxAge:5*60_000},bog:{ttl:15*60_000,maxAge:96*3600000},mansa:{ttl:30*60_000,maxAge:2*3600000}});
+export const POLICY = Object.freeze({quidax:{ttl:60_000,maxAge:5*60_000},book:{ttl:60_000,maxAge:5*60_000},bog:{ttl:15*60_000,maxAge:96*3600000},monierate:{ttl:60_000,maxAge:300_000},mansa:{ttl:30*60_000,maxAge:2*3600000}});
 function freshness(k,data,now){
   if(!data)return 'unavailable';
   const ref=k==='bog'?data.date+'T00:00:00Z':data.time;
@@ -112,9 +130,11 @@ function classify(k,entry,now) {
 export function createMarketService({fetcher=fetch,clock=Date.now,cache=null}={}){
   const memory=new Map(), inflight=new Map();
   async function pull(k,env){
-    if(k==='mansa'&&!(String(env.MANSA_ENABLED).toLowerCase()==='true'&&env.MANSA_API_KEY))return {status:'not-configured',data:null,checkedAt:null,error:null};
+    const privateFeed=k==='mansa'||k==='monierate';
+    const prefix=k.toUpperCase();
+    if(privateFeed&&!(String(env[prefix+'_ENABLED']).toLowerCase()==='true'&&env[prefix+'_API_KEY']))return {status:'not-configured',data:null,checkedAt:null,error:null};
     const now=clock(),ttl=POLICY[k].ttl;let entry=memory.get(k);
-    if(!entry&&cache){try{entry=await cache.get(k)}catch{}if(entry)memory.set(k,entry)}
+    if(!entry&&cache&&!privateFeed){try{entry=await cache.get(k)}catch{}if(entry)memory.set(k,entry)}
     if(entry&&now-entry.checkedAt<ttl)return classify(k,entry,now);
     if(inflight.has(k))return inflight.get(k);
     const work=(async()=>{
@@ -122,13 +142,14 @@ export function createMarketService({fetcher=fetch,clock=Date.now,cache=null}={}
       try{
         const headers={accept:k==='bog'?'text/html':'application/json'};
         if(k==='mansa')headers.authorization='Bearer '+env.MANSA_API_KEY;
-        const res=await fetcher(SOURCES[k],{method:'GET',headers,signal:AbortSignal.timeout(8000),redirect:k==='mansa'?'error':'follow'});
+        if(k==='monierate')headers.api_key=env.MONIERATE_API_KEY;
+        const res=await fetcher(SOURCES[k],{method:'GET',headers,signal:AbortSignal.timeout(8000),redirect:privateFeed?'error':'follow'});
         if(!res.ok)throw Error('upstream HTTP '+res.status);
         const declared=Number(res.headers?.get?.('content-length'));
         if(Number.isFinite(declared)&&declared>5_000_000)throw Error('upstream response too large');
         const raw=await res.text();if(raw.length>5_000_000)throw Error('upstream response too large');
         const t=retrieved();
-        const data=k==='bog'?parseBog(raw,t):k==='quidax'?parseTicker(JSON.parse(raw),t):k==='book'?parseOrderBook(JSON.parse(raw),t):parseMansa(JSON.parse(raw),t);
+        const data=k==='bog'?parseBog(raw,t):k==='quidax'?parseTicker(JSON.parse(raw),t):k==='book'?parseOrderBook(JSON.parse(raw),t):k==='monierate'?parseMonierate(JSON.parse(raw),t):parseMansa(JSON.parse(raw),t);
         next={data,checkedAt:clock(),error:null};
       }catch(e){
         // No arbitrary upstream body or token in logs/client response.
@@ -141,13 +162,13 @@ export function createMarketService({fetcher=fetch,clock=Date.now,cache=null}={}
         console.warn('[market]',k,safe);
         next={data:entry?.data??null,checkedAt:clock(),error:safe};
       }
-      memory.set(k,next);if(cache){try{await cache.set(k,next)}catch{}}
+      memory.set(k,next);if(cache&&!privateFeed){try{await cache.set(k,next)}catch{}}
       return classify(k,next,clock());
     })().finally(()=>inflight.delete(k));
     inflight.set(k,work);return work;
   }
   return async function market(env={}){
-    const keys=['quidax','book','bog','mansa'];
+    const keys=['quidax','book','bog','mansa','monierate'];
     const results=await Promise.all(keys.map(k=>pull(k,env)));
     return {schemaVersion:2,generatedAt:new Date(clock()).toISOString(),sources:Object.fromEntries(keys.map((k,i)=>[k,results[i]])),pollSeconds:60};
   };
