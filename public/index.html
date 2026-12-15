@@ -18,7 +18,10 @@
 </div>
 <div class="live-foot"><p id="liveNotice" aria-live="polite">Live rates will appear only when a valid upstream response is received.</p><button class="text-button" id="useLiveCalc" disabled>Use live quote in calculator</button></div></article>
 <div class="live-secondary"><article class="panel"><div class="panel-head"><div><h2>Order-book depth</h2><p id="depthTime">Quidax · displayed levels only</p></div><span id="bookStatus" class="tag amber">Connecting</span></div><div class="depth-grid"><div><span>Available bids (USDT)</span><strong id="bidDepth">—</strong></div><div><span>Available asks (USDT)</span><strong id="askDepth">—</strong></div></div><div class="twocol"><label>Transaction side<select id="depthSide"><option value="sell">Sell USDT</option><option value="buy">Buy USDT</option></select></label><label>USDT amount<input type="number" id="depthAmount" min="0.01" step="any" value="10000"></label></div><div class="subnotice" id="depthResult">Order-book estimate unavailable.</div><p class="footnote">Indicative fill across the returned levels; excludes venue, network and settlement fees. No trade is executed.</p></article>
-<article class="panel"><div class="panel-head"><div><h2>Multi-venue composite</h2><p>Mansa Markets Stablecoin Premium Index</p></div><span id="mansaStatus" class="tag amber">Not configured</span></div><div class="depth-grid"><div><span>Composite midpoint</span><strong id="mansaMid">—</strong></div><div><span>Composite premium</span><strong id="mansaPremium">—</strong></div></div><p class="bodycopy" id="mansaDetail">Enable the licensed Mansa data API via a server-side secret. The direct exchange ticker above is independent of the composite index.</p><button class="text-button" id="recordMansa" disabled>Record latest composite observation</button></article></div>
+<article class="panel"><div class="panel-head"><div><h2>Multi-venue composite</h2><p>Mansa Markets Stablecoin Premium Index</p></div><span id="mansaStatus" class="tag amber">Not configured</span></div><div class="depth-grid"><div><span>Composite midpoint</span><strong id="mansaMid">—</strong></div><div><span>Premium vs. Mansa reference</span><strong id="mansaPremium">—</strong></div>
+<div><span>Premium vs. Bank of Ghana</span><strong id="mansaBogPremium">—</strong><span id="mansaBogRate">Waiting for rate</span></div>
+<div><span>Premium vs. Bloomberg</span><strong id="mansaBbPremium">—</strong><span id="mansaBbRate">Enter a spot quote above</span></div>
+</div><p class="bodycopy" id="mansaDetail">Enable the licensed Mansa data API via a server-side secret. The direct exchange ticker above is independent of the composite index.</p><button class="text-button" id="recordMansa" disabled>Record latest composite observation</button></article></div>
 <div class="section-head"><h2>Recorded market intelligence</h2><span class="tag amber">Historical / manual</span></div>
 <div class="notice" id="freshness"><span class="notice-icon">i</span><div><strong>Recorded snapshots, not live prices</strong><span>Historical benchmark and saved provider quotations are retained independently of the live exchange feed.</span></div><button class="text-button" data-go="sources">Manage sources</button></div>
 <div class="metrics" id="metrics"></div>
@@ -40,7 +43,7 @@
       <p>Enter the price and observation time shown for USDGHS Curncy. This quote stays in this browser.</p>
       <label>Spot rate (GHS per USD)<input id="bbInput" required type="number" min="0.0001" step="any" inputmode="decimal"></label>
       <label>Quote time (GMT / Accra)<input id="bbDate" required type="datetime-local"></label>
-      <p class="footnote">The comparison uses the current Quidax midpoint and expires five minutes after the quote time. The Bank of Ghana rate stays unchanged.</p>
+      <p class="footnote">Quidax and Mansa premiums use their respective midpoints. Both Bloomberg comparisons expire five minutes after the quote time. The Bank of Ghana rate stays unchanged.</p>
       <div id="bbError" role="alert"></div>
     </div>
     <div class="dialog-actions">

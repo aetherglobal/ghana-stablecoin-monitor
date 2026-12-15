@@ -37,16 +37,26 @@ function readBloomberg(){
  }catch{return null}
 }
 let bloomberg=readBloomberg();
-function renderBloomberg(){
+function premiumVs(source,rate){
+ const mid=ready(source)?.mid;
+ return Number.isFinite(mid)&&mid>0&&Number.isFinite(rate)&&rate>0
+   ?percent((mid/rate-1)*100):'—';
+}
+function renderBenchmarks(){
  const q=bloomberg;
  const stale=!!q&&(!validBloomberg(q)||Date.now()-q.time>=bbLifetime);
- const ticker=latestData?.sources?.quidax;
- const mid=ready(ticker)?.mid;
- const premium=q&&!stale&&Number.isFinite(mid)?(mid/q.rate-1)*100:null;
+ const {quidax,mansa,bog}=latestData?.sources??{};
+ const spot=stale?null:q?.rate;
+ const official=ready(bog)?.mid;
  set('bbRate',cash(q?.rate));
  set('bbTime',q?(stale?'Stale · ':'')+when(q.time):'No quote recorded');
  el('bbTime').classList.toggle('stale',stale);
- set('bbPremium',percent(premium));
+ set('bbPremium',premiumVs(quidax,spot));
+ set('mansaPremium',premiumVs(mansa,mansa?.data?.official));
+ set('mansaBogPremium',premiumVs(mansa,official));
+ set('mansaBbPremium',premiumVs(mansa,spot));
+ set('mansaBogRate',official?cash(official)+' / USD':bog?.status==='stale'?'Stale reference':'Reference unavailable');
+ set('mansaBbRate',spot?cash(spot)+' / USD · Manual':stale?'Stale quote':'Enter a spot quote above');
  set('bbOpen',q?'Update quote':'Enter quote');
 }
 el('bbOpen').onclick=()=>{
@@ -66,7 +76,7 @@ function storeBloomberg(q){
  }
  bloomberg=q;
  expireQuotes();
- renderBloomberg();
+ renderBenchmarks();
  bbDialog.close();
 }
 el('bbForm').onsubmit=event=>{
@@ -83,7 +93,7 @@ el('bbClear').onclick=()=>storeBloomberg(null);
 window.addEventListener('storage',event=>{
  if(event.key===bbKey||event.key===null){
   bloomberg=readBloomberg();
-  renderBloomberg();
+  renderBenchmarks();
  }
 });
 function depth(){const source=latestData?.sources?.book,book=source?.data;tag('bookStatus',source?.status);set('depthTime',book?'Quidax · '+(book.time?when(book.time):'Retrieved '+when(book.retrievedAt)):'Quidax · displayed levels only');const usable=source?.status==='current'||source?.status==='retrieved';
@@ -114,8 +124,8 @@ function render(){
  set('liveNotice',notes.join(' '));el('useLiveCalc').disabled=!(qReady&&(Number.isFinite(t.sell)||Number.isFinite(t.buy)));
  tag('quidaxSourceStatus',q?.status);tag('bogSourceStatus',b?.status);
  depth();
- renderBloomberg();
- tag('mansaStatus',m?.status);set('mansaMid',cash(m?.data?.mid));set('mansaPremium',ready(m)?percent((m.data.mid/m.data.official-1)*100):'—');
+ renderBenchmarks();
+ tag('mansaStatus',m?.status);set('mansaMid',cash(m?.data?.mid));
  set('mansaDetail',m?.data?'Observation '+when(m.data.time)+' · '+statusText[m.status]+' · '+fmt(m.data.offers,0)+' sampled offers · '+(Number.isFinite(m.data.depth)?'US$'+fmt(m.data.depth,0):'unreported')+' sampled depth. Source: Mansa Markets.':m?.status==='not-configured'?'Enable the licensed Mansa data API via server-side configuration (MANSA_ENABLED and MANSA_API_KEY).':'Composite feed unavailable; no synthetic benchmark is generated.');
  el('recordMansa').disabled=!ready(m);
 }
@@ -144,9 +154,9 @@ el('autoRefresh').onchange=()=>{active=el('autoRefresh').checked;if(active)refre
 document.addEventListener('visibilitychange',()=>{expireQuotes();if(!document.hidden&&active)refresh()});
 setInterval(()=>{
  expireQuotes();
- if(bloomberg && Date.now()>=bloomberg.time+bbLifetime && !el('bbTime').classList.contains('stale'))renderBloomberg();
+ if(bloomberg && Date.now()>=bloomberg.time+bbLifetime && !el('bbTime').classList.contains('stale'))renderBenchmarks();
 },1000);
-renderBloomberg();
+renderBenchmarks();
 setInterval(()=>{if(active&&!document.hidden)refresh()},60000);
 refresh();
 })();

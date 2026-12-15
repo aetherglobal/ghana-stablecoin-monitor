@@ -19,7 +19,13 @@ The **recorded market intelligence** area contains explicitly labelled initial D
 
 In the market panel choose **Enter quote** beside **Bloomberg USD/GHS spot**. Copy the GHS price per US dollar from your authorized USDGHS Curncy display and enter its observation date and time in GMT (Accra), including for a delayed quote. Choose **Save quote**. Use **Update quote** to edit the price and time or **Clear quote** to remove it.
 
-The dashboard stores the latest quote in this browser for this origin. It stays separate from exports, API responses, the official Bank of Ghana rate and composite history. There is no automatic Bloomberg connection. After five minutes the quote remains visible as stale. The comparison is (Quidax USDT/GHS midpoint ÷ Bloomberg USD/GHS spot − 1) × 100. It is hidden when the Bloomberg quote expires or the Quidax midpoint is missing or no longer current. The five-minute window matches the exchange freshness policy.
+The dashboard stores the latest quote in this browser for this origin. It stays separate from exports, API responses, the official Bank of Ghana rate and composite history. There is no automatic Bloomberg connection. After five minutes the quote remains visible as stale. The dashboard compares Quidax and Mansa separately with the same manual spot quote.
+
+### Mansa premium comparisons
+
+The Multi-venue composite panel shows the Mansa USDT/GHS midpoint and three premiums. Each equals (Mansa midpoint ÷ USD/GHS reference − 1) × 100. The first uses the reference supplied by Mansa. The next two use the Bank of Ghana daily mid rate and the manually entered Bloomberg spot rate side by side. Observation times can differ. Positive values indicate USDT trading above the reference.
+
+If Mansa is unavailable or stale, all three premiums are hidden. A missing or expired Bloomberg or Bank of Ghana rate hides only its own comparison. Quidax availability does not affect Mansa. Recorded composite history continues to use the Mansa-supplied reference. The five-minute window matches the exchange freshness policy.
 
 ## Local session with a hidden Mansa prompt
 
