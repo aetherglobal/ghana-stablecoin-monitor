@@ -126,11 +126,18 @@ function render(){
  }
  el('recordMansa').disabled=!ready(m);
 }
-let refreshQueued=false;
+let refreshQueued=false,localToken='';
+function localFailure(status){
+ if(status===401)return 'Local sign-in expired. Reload the dashboard and sign in again.';
+ if(status===403)return 'Local access denied. Open the address printed by npm start directly and reload.';
+ if(status===404||status===405)return 'Key entry is unavailable. Restart with npm start without startup keys and reload this tab.';
+ if(status===409)return 'A key check is already running. Wait a moment and refresh.';
+ return 'Local server returned HTTP '+status+'. Restart with npm start and reload the dashboard.';
+}
 async function refresh(){
  if(busy){refreshQueued=true;return}
  busy=true;el('refreshLive').disabled=true;el('refreshLive').textContent='Checking…';
- try{const r=await fetch('/api/market',{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();if(d.schemaVersion!==2||!d.sources)throw Error('Invalid response');latestData=d;lastFetch=Date.now();render()}
+ try{const r=await fetch('/api/market',{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();if(d.schemaVersion!==2||!d.sources)throw Error('Invalid response');localToken=r.headers?.get?.('X-Monitor-Token')||'';latestData=d;lastFetch=Date.now();render()}
  catch(e){if(latestData){for(const v of Object.values(latestData.sources)){if(v.data)v.status='stale';else if(v.status!=='not-configured')v.status='unavailable'}render()}else{set('liveStatus','Feed unavailable');el('liveStatus').className='connection error';set('liveTimestamp','Could not connect to the data service.');set('liveNotice','No valid response received. Use the recorded market intelligence section only as historical context.');} }
  finally{busy=false;el('refreshLive').disabled=false;el('refreshLive').textContent='Refresh rates';if(refreshQueued){refreshQueued=false;refresh()}}
 }
@@ -168,17 +175,18 @@ function bindKeyDialog(name){
    set(provider+'Error','');
    set(provider+'Message','');
    try{
-     const r=await fetch('/api/local/'+provider,{method:'POST',mode:'same-origin',redirect:'error',cache:'no-store',
-       headers:{'Content-Type':'application/json','X-Monitor-Action':provider},body,signal:AbortSignal.timeout(60000)});
-     const result=await r.json();
+     const r=await fetch('/api/local/'+provider,{method:'POST',mode:'same-origin',referrerPolicy:'same-origin',redirect:'error',cache:'no-store',
+       headers:{'Content-Type':'application/json','X-Monitor-Action':provider,'X-Monitor-Token':localToken},body,signal:AbortSignal.timeout(60000)});
+     const result=await r.json().catch(()=>({}));
      if(!r.ok){
        if(result.budget&&latestData?.sources?.[provider]){
          latestData.sources[provider].budget=result.budget;
          render();
        }
-       set(connect?provider+'Error':provider+'Message',result.message||'Connection unchanged. Check the local server.');
+       set(connect?provider+'Error':provider+'Message',result.message||localFailure(r.status));
        return;
      }
+     if(result.status!==200)throw Error('Unexpected local response');
      if(connect)keyDialog.close();
      set(provider+'Message',name+(connect?' connected to this local server.':' disconnected.'));
      latestData.sources[provider]={status:'not-configured',data:null};

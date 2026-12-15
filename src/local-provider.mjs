@@ -45,21 +45,36 @@ export function localProvider(provider,reserveMansa,fetcher=fetch,openStore){
     return {...result,budget:lastBudget};
   }
 
-  async function change(req){
-    if(req.method!=='POST')return {status:405};
-    if(req.headers.origin!=='http://'+req.headers.host||
-       req.headers['content-type']!=='application/json'||
-       req.headers['x-monitor-action']!==provider)return {status:403};
-    if(checking)return {status:409,message:'Another key is being checked. Try again shortly.'};
-    const length=Number(req.headers['content-length']);
-    if(!Number.isInteger(length)||length<1||length>4096)return {status:400};
+  async function change(req,localToken){
+    if(req.method!=='POST')return {status:405,message:'Use the dashboard connection button.'};
+    const {origin,host}=req.headers;
+    const site=req.headers['sec-fetch-site'];
+    // Some browsers suppress Origin under a restrictive referrer policy.
+    // Never accept an explicit foreign origin, even with the server token.
+    const masked=(origin===undefined||origin==='null')&&site==='same-origin'&&
+      !!localToken&&req.headers['x-monitor-token']===localToken;
+    if((site&&site!=='same-origin')||(origin!=='http://'+host&&!masked))
+      return {status:403,message:'Local origin check failed. Open the dashboard directly at the address printed by npm start and reload.'};
+    if(req.headers['x-monitor-action']!==provider)
+      return {status:403,message:'Provider selection is missing or outdated. Reload the dashboard and try again.'};
+    if(!/^application\/json(?:\s*;\s*charset\s*=\s*(?:utf-8|"utf-8"))?$/i.test(req.headers['content-type']?.trim()??''))
+      return {status:403,message:'The server requires JSON. Reload the dashboard before submitting.'};
+    const busy={status:409,message:'Another key is being checked. Try again shortly.'};
+    if(checking)return busy;
+    const tooLarge={status:413,message:'Request too large. Paste only the API key.'};
+    if(Number(req.headers['content-length'])>4096)return tooLarge;
     let body;
     try{
       const chunks=[];
-      for await(const chunk of req)chunks.push(chunk);
+      let size=0;
+      for await(const chunk of req){
+        size+=chunk.length;
+        if(size<=4096)chunks.push(chunk);
+      }
+      if(size>4096)return tooLarge;
       body=JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    }catch{return {status:400}}
-    if(checking)return {status:409};
+    }catch{return {status:400,message:'Incomplete request. Reload the dashboard and try again.'}}
+    if(checking)return busy;
     const key=body?.key;
     const disconnect=body?.action==='disconnect';
     if(!disconnect&&(body?.action!=='connect'||!validKey(key)))

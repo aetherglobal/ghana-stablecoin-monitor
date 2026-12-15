@@ -2,28 +2,37 @@
 
 A read-only market intelligence dashboard for USDT/GHS. Built for treasury, research, and Ghana–China cross-border payment analysis, not order execution.
 
-## What is live?
+## Update an existing localhost installation
 
-| Feed | Data | Frequency | Credentials |
-|---|---|---|---|
-| Quidax public ticker | USDT/GHS venue bid, ask, midpoint, last trade, timestamp | Dashboard checks every minute while open; backend caches for 60 seconds | None |
-| Quidax public order book | Up to 20 returned asks and bids, displayed depth, partial/full-fill VWAP estimate | Every minute while open | None |
-| Bank of Ghana | Published daily official USD/GHS mid rate and reference date | Server caches 15 minutes; rate itself changes on publication days | None |
-| Mansa Markets | Hourly P2P composite, premium, sample size and advertised liquidity | Hourly with a 30-attempt UTC daily cap | Optional licensed API key |
+Stop the old server with **Ctrl+C**. Open a terminal in the repository folder and run these commands on the computer that hosts the dashboard. Use a current Node.js 22 or 24 LTS release with npm.
 
-Quidax is one venue, not a composite Ghana market rate. The app never silently substitutes a USD/GHS conversion for a local stablecoin quote. A stale or unavailable feed has a visible status, and an invalid official reference prevents calculation of a current exchange premium. Order-book estimates omit unreported trading, funding and settlement charges; they are not firm executable quotes. No trading or wallet access is implemented.
+```sh
+git switch main
+git pull --ff-only origin main
+npm ci
+npm start
+```
 
-The **recorded market intelligence** area contains explicitly labelled initial December 2026 snapshots and lets you manually add quotes and benchmarks, import historical CSV records, and export JSON/CSV. Your manual entries remain in browser storage. The live exchange data is not silently mixed with recorded composite observations. Once Mansa is configured, use “Record latest composite observation” to add a sourced index point.
+Keep the terminal open. Open [the local dashboard](http://127.0.0.1:3000) directly, or use the address and port printed by the server. **Reload existing tabs** with Ctrl+Shift+R (Windows/Linux) or Command+Shift+R (macOS). Do this before submitting a key after any update or restart. On later launches, run only `npm start`.
 
-## Mansa premium comparisons
+Continue using the same browser address for recorded quotes. Browsers keep separate workspaces for `localhost`, `127.0.0.1` and different ports. Export your workspace before switching addresses. Stored API keys belong to the OS user.
 
-The Multi-venue composite panel compares the Mansa USDT/GHS midpoint with both the reference supplied by Mansa and the Bank of Ghana daily USD/GHS mid rate. Each premium equals (Mansa midpoint ÷ reference − 1) × 100. A positive value indicates USDT trading above the reference.
+## First installation over SSH
 
-If Mansa is unavailable or stale, both premiums are hidden. A missing or stale Bank of Ghana rate hides only its own comparison. Quidax availability does not affect Mansa. Recorded composite history continues to use the Mansa-supplied reference.
+Install Git, Node.js and npm. Register your public SSH key with the GitHub account that has access to this private repository. Test SSH with `ssh -T git@github.com`. GitHub's successful greeting mentions that shell access is unavailable.
+
+```sh
+git clone git@github.com:aetherglobal/ghana-stablecoin-monitor.git
+cd ghana-stablecoin-monitor
+npm ci
+npm start
+```
+
+No .env file is needed for dashboard entry. The desktop keyring package is installed by `npm ci`. Open the local dashboard and follow the connection steps below.
 
 ## Connect Mansa and Monierate from the localhost dashboard
 
-1. Run `npm ci` once after updating, then `npm start` and open http://127.0.0.1:3000. Leave the relevant API keys out of your environment and .env to use the website controls.
+1. Start the dashboard with `npm start`. If a saved connection is already current, no new key is needed.
 2. Choose **Connect Monierate** in **Monierate USDT/GHS** above recorded market intelligence, or **Connect Mansa** in **Multi-venue composite**.
 3. Paste the raw key in the masked field, leave **Remember on this computer** checked and choose **Check and connect**. The dashboard clears the field immediately. Each provider connects independently.
 4. Choose **Replace Monierate key** or **Replace Mansa key** to change a connection. A failed check leaves the previous connection intact. **Disconnect and forget** removes the saved key and disconnects the selected provider. Reload other tabs to clear previously displayed data.
@@ -42,7 +51,41 @@ Run `npm start` as the same OS user. The server restores both keys automatically
 
 Clear **Remember on this computer** for a session-only connection. This also removes the previous saved key after successful replacement. A locked or unavailable keyring leaves session-only access available and cannot delete an inaccessible saved entry. Run `npm ci`, unlock your OS keyring and restart. If necessary remove the named entry using your system credential manager. No plaintext fallback is used. The feature is for a trusted desktop, not a shared account, remote server or Docker container.
 
-## Local session with a hidden Mansa prompt
+## Troubleshoot local connections
+
+| Symptom | What to do |
+|---|---|
+| “Connection unchanged. Check the local server.” | This older message hides several local errors. Follow the update steps above, stop any old server and hard-reload the page. The updated dashboard explains rejected requests. |
+| Local origin check failed | Open the Node URL directly in a current browser. Avoid previews, frames, tunnels and proxy URLs. Reload to obtain a fresh local request token. |
+| Key entry unavailable or a Connect button is missing | Run `npm start` on loopback. A nonempty `MANSA_API_KEY` or `MONIERATE_API_KEY` in your shell or .env takes precedence even if its enabled flag is false. Remove the override for that provider, restart and reload. Docker, Workers and trusted proxy mode use server-side secrets. |
+| Secure storage unavailable | Run `npm ci`, unlock your OS credential store and restart. On Linux, check that Secret Service is running in your desktop session. Session-only mode works without a keyring. |
+| Provider rejected access | Confirm the raw key, provider and plan. A provider 401 or 403 is different from a local origin rejection. Avoid repeated Mansa checks because each new verification consumes an attempt. |
+| No valid USDT/GHS quotes | Check Monierate coverage and timestamps. The dashboard requires usable platform quotes before saving the key. |
+| Port in use or page unreachable | Check [local health](http://127.0.0.1:3000/api/health). Stop any previous monitor using that port before restarting. Health checks do not call any market provider. |
+
+For support, report only the provider name, browser, operating system, HTTP status and displayed error. Never send API keys, request bodies, browser network exports or credential-store contents.
+
+## What is live?
+
+| Feed | Data | Frequency | Credentials |
+|---|---|---|---|
+| Quidax public ticker | USDT/GHS venue bid, ask, midpoint, last trade, timestamp | Dashboard checks every minute while open; backend caches for 60 seconds | None |
+| Quidax public order book | Up to 20 returned asks and bids, displayed depth, partial/full-fill VWAP estimate | Every minute while open | None |
+| Bank of Ghana | Published daily official USD/GHS mid rate and reference date | Server caches 15 minutes; rate itself changes on publication days | None |
+| Mansa Markets | Hourly P2P composite, premium, sample size and advertised liquidity | Hourly with a 30-attempt UTC daily cap | Optional licensed API key |
+| Monierate | USDT/GHS platform buy and sell quotes | Every minute while open | Optional API key |
+
+Quidax is one venue, not a composite Ghana market rate. The app never silently substitutes a USD/GHS conversion for a local stablecoin quote. A stale or unavailable feed has a visible status, and an invalid official reference prevents calculation of a current exchange premium. Order-book estimates omit unreported trading, funding and settlement charges; they are not firm executable quotes. No trading or wallet access is implemented.
+
+The **recorded market intelligence** area contains explicitly labelled initial December 2026 snapshots and lets you manually add quotes and benchmarks, import historical CSV records, and export JSON/CSV. Your manual entries remain in browser storage. The live exchange data is not silently mixed with recorded composite observations. Once Mansa is configured, use “Record latest composite observation” to add a sourced index point.
+
+## Mansa premium comparisons
+
+The Multi-venue composite panel compares the Mansa USDT/GHS midpoint with both the reference supplied by Mansa and the Bank of Ghana daily USD/GHS mid rate. Each premium equals (Mansa midpoint ÷ reference − 1) × 100. A positive value indicates USDT trading above the reference.
+
+If Mansa is unavailable or stale, both premiums are hidden. A missing or stale Bank of Ghana rate hides only its own comparison. Quidax availability does not affect Mansa. Recorded composite history continues to use the Mansa-supplied reference.
+
+## Optional terminal entry instead of browser entry
 
 Install Node.js 22 or newer. From the extracted repository folder, run the following in an interactive terminal on your computer.
 
@@ -54,22 +97,7 @@ Paste the API key when prompted and press Enter. The terminal displays no charac
 
 Open http://127.0.0.1:3000 and check the Mansa card. **Current** confirms a validated observation. If unavailable, inspect only `sources.mansa.error` at http://127.0.0.1:3000/api/market. For a 401 or 403 check your key and plan with Mansa. Press Ctrl+C to stop, then restart to try another key. If port 3000 is busy, stop the other instance before launching.
 
-## Quick start (Node.js 22+)
-
-No dependencies or API credentials are needed for the public data sources.
-
-```sh
-git clone https://github.com/aetherglobal/ghana-stablecoin-monitor.git
-cd ghana-stablecoin-monitor
-npm ci
-cp .env.example .env
-npm test
-npm start
-```
-
-Visit **http://127.0.0.1:3000**. The service binds to loopback by default. The dashboard should request `GET /api/market`; `GET /api/health` checks application availability without contacting third parties. Check provider statuses, timestamps and errors in the JSON response. HTTP reachability and geographic restrictions vary by deployment.
-
-## Optional Mansa live composite
+## Optional Mansa server configuration
 
 1. Obtain a Mansa API key and confirm the data licence for your organisation and intended use: https://mansaapi.com/stablecoin-fx-api
 2. Put the key into your deployment platform's **server-side secret store** or into your untracked local `.env`. Do not commit credentials or paste them into frontend JavaScript.
@@ -106,9 +134,11 @@ The Node service serves the same read-only UI and API. A private instance is app
 
 ### Docker
 
+For this example, supply AUTH_USER and AUTH_PASSWORD in a private, untracked .env file before starting. Use server-side secrets for provider keys.
+
 ```sh
 docker build -t ghana-stablecoin-monitor .
-docker run --rm -p 127.0.0.1:3000:3000 --env-file .env -e HOST=0.0.0.0 -e AUTH_USER=monitor -e AUTH_PASSWORD='REPLACE_WITH_STRONG_SECRET' ghana-stablecoin-monitor
+docker run --rm -p 127.0.0.1:3000:3000 --env-file .env -e HOST=0.0.0.0 -v monitor-budget:/app/.mansa-budget ghana-stablecoin-monitor
 ```
 
 Use securely injected secrets in real environments; the command above is illustrative and should not store a real password in shell history. Put an HTTPS authenticated gateway in front of the container for team access.
@@ -124,7 +154,7 @@ npm run build
 
 ### GitHub Actions
 
-The repository's CI verifies source syntax, data adapters, cache/failure behavior, calculator logic, and the portable Worker build. Deploy from the tested source commit using your hosting provider's normal secure deploy pipeline. GitHub Pages alone cannot serve the API backend; do not deploy the static files there expecting automatic data feeds.
+The repository's CI checks credential persistence in an isolated Linux keyring and verifies source syntax, data adapters, cache/failure behavior, calculator logic, and the portable Worker build. Deploy from the tested source commit using your hosting provider's normal secure deploy pipeline. GitHub Pages alone cannot serve the API backend; do not deploy the static files there expecting automatic data feeds.
 
 ## API and architecture
 
@@ -132,6 +162,9 @@ The repository's CI verifies source syntax, data adapters, cache/failure behavio
 - `GET /api/market`: normalized provider records and source status; no raw upstream response or API key. The source's observed timestamp and retrieval/check times are distinct.
 - `src/market.mjs`: public-source adapters, direction normalization, positive-number and timestamp validation, caching, freshness policy, and order-book fill calculation.
 - `src/server.mjs`: Node HTTP server with optional desktop credential storage.
+- `src/local-provider.mjs` handles local connection checks, replacement and disconnect.
+- `src/credentials.mjs` interfaces with the desktop keyring.
+- `src/quota.mjs` reserves Mansa attempts on disk.
 - `src/worker.mjs`: Worker adapter.
 - `public/`: responsive dashboard and calculator.
 - `scripts/build.mjs`: makes a standalone Worker module.
@@ -156,13 +189,13 @@ Customer buy rate = exchange ask; customer sell rate = exchange bid. Midpoint = 
 - Automatic refresh runs while a dashboard tab is open. This release does not collect rates around the clock, store shared team records, or alert when the tab is closed. Add an authenticated scheduler and persistent timestamped database with provider-specific series and retention in a follow-up.
 - Manual edits are local to the browser; export backups. Production treasury use requires institutional executable OTC quotations, reconciliation, provider diligence, audit logs, and an independently reviewed security model.
 
-## Deployment verification — 15 December 2026
+## Historical verification — 15 December 2026
 
 The application and Worker build passed all eight deterministic adapter tests. The managed private Site was successfully published, and its real production `/api/market` returned the expected version-2 response. However, Quidax's public ticker and order book and Bank of Ghana requests returned HTTP 403 from that hosting environment. The app reported all three sources unavailable; it did not manufacture a price. No Mansa credential was supplied, so the composite feed correctly reported not configured.
 
 This does not establish that the providers are universally unavailable. Before calling a self-hosted installation live, run it on the intended deployment network, request `/api/market` and verify the source statuses and actual timestamps. If that network also denies the public endpoints, obtain approved provider access or an alternative licensed source. Never disable TLS verification or bypass upstream access controls.
 
-## Connectivity update and deployment runbook
+## Deployment runbook and historical checks
 
 ### Verified in a cloud workspace on 15 December 2026
 

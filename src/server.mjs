@@ -1,7 +1,7 @@
 import http from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
-import {timingSafeEqual} from 'node:crypto';
+import {timingSafeEqual,randomBytes} from 'node:crypto';
 import {createMarketService} from './market.mjs';
 import {fileBudget} from './quota.mjs';
 import {credentialEntry} from './credentials.mjs';
@@ -15,6 +15,7 @@ if(!['127.0.0.1','::1','localhost'].includes(host)&&!(user&&password)&&process.e
 function equals(a,b){const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)}
 const local=['127.0.0.1','localhost','::1'].includes(host)&&process.env.TRUST_REVERSE_PROXY!=='true';
 const sessions=new Map();
+const localToken=randomBytes(32).toString('hex');
 if(local&&!process.env.MANSA_API_KEY)sessions.set('mansa',localProvider('mansa',reserveMansa,fetch,credentialEntry));
 if(local&&!process.env.MONIERATE_API_KEY)sessions.set('monierate',localProvider('monierate',undefined,fetch,credentialEntry));
 for(const session of sessions.values())await session.restore();
@@ -30,8 +31,11 @@ http.createServer(async(req,res)=>{
         return send(403,'text/plain','Local access only');
       const provider=req.url.match(/^\/api\/local\/(mansa|monierate)$/)?.[1];
       const session=sessions.get(provider);
+      if(provider&&!session)return send(409,'application/json',JSON.stringify({
+        message:'This provider has a startup key. Remove its environment or terminal override, restart npm start and reload.'
+      }));
       if(session){
-        const result=await session.change(req);
+        const result=await session.change(req,localToken);
         return send(result.status,'application/json',JSON.stringify(result));
       }
     }
@@ -46,7 +50,7 @@ http.createServer(async(req,res)=>{
         data[provider==='mansa'?'localMansa':'localMonierate']=true;
       });
       data.generatedAt=new Date().toISOString();
-      return send(200,'application/json',JSON.stringify(data));
+      return send(200,'application/json',JSON.stringify(data),sessions.size?{'X-Monitor-Token':localToken}:{});
     }
     if(!(path in types))return send(404,'text/plain','Not found');
     const file=path==='/'?'index.html':path.slice(1);
