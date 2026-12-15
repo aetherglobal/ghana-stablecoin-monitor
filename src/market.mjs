@@ -109,7 +109,7 @@ export function estimateFill(book,side,amount) {
   }
   return {requested:Number(amount),filled,remaining:Math.max(0,remaining),total,vwap:filled?total/filled:null,complete:remaining<1e-9};
 }
-export const POLICY = Object.freeze({quidax:{ttl:60_000,maxAge:5*60_000},book:{ttl:60_000,maxAge:5*60_000},bog:{ttl:15*60_000,maxAge:96*3600000},monierate:{ttl:60_000,maxAge:300_000},mansa:{ttl:30*60_000,maxAge:2*3600000}});
+export const POLICY = Object.freeze({quidax:{ttl:60_000,maxAge:5*60_000},book:{ttl:60_000,maxAge:5*60_000},bog:{ttl:15*60_000,maxAge:96*3600000},monierate:{ttl:60_000,maxAge:300_000},mansa:{ttl:60*60_000,maxAge:2*3600000}});
 function freshness(k,data,now){
   if(!data)return 'unavailable';
   const ref=k==='bog'?data.date+'T00:00:00Z':data.time;
@@ -125,9 +125,17 @@ function classify(k,entry,now) {
   const ref=k==='bog'?entry.data?.date:entry.data?.time??entry.data?.retrievedAt;
   const expiresAt=['current','retrieved'].includes(status)
     ?new Date(Date.parse(ref)+POLICY[k].maxAge).toISOString():null;
-  return {status,expiresAt,data:entry.data??null,checkedAt:entry.checkedAt?new Date(entry.checkedAt).toISOString():null,error:entry.error??null};
+  return {status,expiresAt,...(entry.budget?{budget:entry.budget}:{}),data:entry.data??null,checkedAt:entry.checkedAt?new Date(entry.checkedAt).toISOString():null,error:entry.error??null};
 }
-export function createMarketService({fetcher=fetch,clock=Date.now,cache=null}={}){
+const dailyLimit=30;
+function processBudget(){
+  let day,used=0;
+  return (date,limit)=>{
+    if(day!==date){day=date;used=0}
+    return used<limit?++used:null;
+  };
+}
+export function createMarketService({fetcher=fetch,clock=Date.now,cache=null,reserveMansa=processBudget()}={}){
   const memory=new Map(), inflight=new Map();
   async function pull(k,env){
     const privateFeed=k==='mansa'||k==='monierate';
@@ -135,9 +143,24 @@ export function createMarketService({fetcher=fetch,clock=Date.now,cache=null}={}
     if(privateFeed&&!(String(env[prefix+'_ENABLED']).toLowerCase()==='true'&&env[prefix+'_API_KEY']))return {status:'not-configured',data:null,checkedAt:null,error:null};
     const now=clock(),ttl=POLICY[k].ttl;let entry=memory.get(k);
     if(!entry&&cache&&!privateFeed){try{entry=await cache.get(k)}catch{}if(entry)memory.set(k,entry)}
-    if(entry&&now-entry.checkedAt<ttl)return classify(k,entry,now);
+    if(entry&&now<(entry.retryAt??entry.checkedAt+ttl))return classify(k,entry,now);
     if(inflight.has(k))return inflight.get(k);
     const work=(async()=>{
+      let budget;
+      if(k==='mansa'){
+        const day=new Date(now).toISOString().slice(0,10);
+        const resetAt=Date.parse(day+'T00:00:00Z')+86400000;
+        let used;
+        try{used=await reserveMansa(day,dailyLimit)}catch{used=undefined}
+        budget={day,limit:dailyLimit,used:used===null?dailyLimit:used??null};
+        if(!Number.isInteger(used)||used<1||used>dailyLimit){
+          const blocked={data:entry?.data??null,checkedAt:now,budget,
+            error:used===null?'Mansa daily limit reached':'Mansa request counter unavailable',
+            retryAt:used===null?resetAt:now+60000};
+          memory.set(k,blocked);
+          return classify(k,blocked,clock());
+        }
+      }
       let next;const retrieved=()=>new Date(clock()).toISOString();
       try{
         const headers={accept:k==='bog'?'text/html':'application/json'};
@@ -162,6 +185,7 @@ export function createMarketService({fetcher=fetch,clock=Date.now,cache=null}={}
         console.warn('[market]',k,safe);
         next={data:entry?.data??null,checkedAt:clock(),error:safe};
       }
+      if(budget)next.budget=budget;
       memory.set(k,next);if(cache&&!privateFeed){try{await cache.set(k,next)}catch{}}
       return classify(k,next,clock());
     })().finally(()=>inflight.delete(k));

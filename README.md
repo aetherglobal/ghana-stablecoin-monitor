@@ -9,7 +9,7 @@ A read-only market intelligence dashboard for USDT/GHS. Built for treasury, rese
 | Quidax public ticker | USDT/GHS venue bid, ask, midpoint, last trade, timestamp | Dashboard checks every minute while open; backend caches for 60 seconds | None |
 | Quidax public order book | Up to 20 returned asks and bids, displayed depth, partial/full-fill VWAP estimate | Every minute while open | None |
 | Bank of Ghana | Published daily official USD/GHS mid rate and reference date | Server caches 15 minutes; rate itself changes on publication days | None |
-| Mansa Markets | Hourly P2P composite, premium, sample size and advertised liquidity | Server caches 30 minutes | Optional licensed API key |
+| Mansa Markets | Hourly P2P composite, premium, sample size and advertised liquidity | Hourly with a 30-attempt UTC daily cap | Optional licensed API key |
 
 Quidax is one venue, not a composite Ghana market rate. The app never silently substitutes a USD/GHS conversion for a local stablecoin quote. A stale or unavailable feed has a visible status, and an invalid official reference prevents calculation of a current exchange premium. Order-book estimates omit unreported trading, funding and settlement charges; they are not firm executable quotes. No trading or wallet access is implemented.
 
@@ -53,6 +53,14 @@ Visit **http://127.0.0.1:3000**. The service binds to loopback by default. The d
 2. Put the key into your deployment platform's **server-side secret store** or into your untracked local `.env`. Do not commit credentials or paste them into frontend JavaScript.
 3. Configure `MANSA_ENABLED=true` and `MANSA_API_KEY=<your key>`, then restart or redeploy.
 4. Return to the dashboard. The Mansa card will show **Current** only when the GHS USDT response is valid, its confidence is `ok` and its source timestamp is within the configured threshold. The provider's plan determines entitlement; this integration does not claim to provide a licensed data feed without a key.
+
+### Mansa request protection
+
+The local server refreshes Mansa on demand at most once per hour per running process. Continuous use normally needs 24 attempts per UTC day. All tabs share that cache. Restarts clear cached prices but preserve the hard limit of 30 attempts per UTC day, including failures and timeouts. Reservations happen before sending requests. At the limit, further calls wait until midnight UTC (Accra). Other feeds continue. If the counter cannot be accessed, the server skips Mansa and retries counter access after one minute.
+
+The Mansa panel shows the latest reservation count and its UTC date. This is a dashboard counter, not an account balance. Requests from before this update, other apps and separate installations are outside this counter. The local server stores only empty reservation files in `.mansa-budget/`. Keep the directory writable and intact. Processes must share the same directory and a filesystem supporting exclusive file creation to share a limit. For Docker, mount a persistent named volume at `/app/.mansa-budget` across container replacements.
+
+For Cloudflare Workers, bind a Durable Object namespace named `MANSA_BUDGET` to the exported `MansaBudget` class, with a new SQLite class migration on first deployment. A single named object coordinates the cache and persists reservations across isolates. Without this binding, the Worker skips Mansa and continues serving other sources. Each separate deployment has an independent limit.
 
 ## Optional Monierate platform quotes
 

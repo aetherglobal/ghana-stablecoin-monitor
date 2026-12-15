@@ -92,6 +92,14 @@ function render(){
  renderBenchmarks();
  tag('mansaStatus',m?.status);set('mansaMid',cash(m?.data?.mid));
  set('mansaDetail',m?.data?'Observation '+when(m.data.time)+' · '+statusText[m.status]+' · '+fmt(m.data.offers,0)+' sampled offers · '+(Number.isFinite(m.data.depth)?'US$'+fmt(m.data.depth,0):'unreported')+' sampled depth. Source: Mansa Markets.':m?.status==='not-configured'?'Enable the licensed Mansa data API via server-side configuration (MANSA_ENABLED and MANSA_API_KEY).':'Composite feed unavailable; no synthetic benchmark is generated.');
+ const budget=m?.budget;
+ el('mansaBudget').hidden=!budget;
+ if(budget){
+   const count=budget.used===null?'Counter unavailable. Requests paused.':
+     budget.used+' / '+budget.limit+' Mansa attempts · '+budget.day+' UTC'+
+     (budget.used>=budget.limit?' · Further calls paused until midnight UTC':' · Hourly refresh');
+   set('mansaBudget',count);
+ }
  el('recordMansa').disabled=!ready(m);
 }
 async function refresh(){
