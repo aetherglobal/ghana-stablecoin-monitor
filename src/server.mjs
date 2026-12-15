@@ -4,6 +4,7 @@ import {resolve} from 'node:path';
 import {timingSafeEqual} from 'node:crypto';
 import {createMarketService} from './market.mjs';
 import {fileBudget} from './quota.mjs';
+import {credentialEntry} from './credentials.mjs';
 import {localProvider} from './local-provider.mjs';
 const reserveMansa=fileBudget(resolve('.mansa-budget'));
 const market=createMarketService({reserveMansa});
@@ -14,8 +15,9 @@ if(!['127.0.0.1','::1','localhost'].includes(host)&&!(user&&password)&&process.e
 function equals(a,b){const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y)}
 const local=['127.0.0.1','localhost','::1'].includes(host)&&process.env.TRUST_REVERSE_PROXY!=='true';
 const sessions=new Map();
-if(local&&!process.env.MANSA_API_KEY)sessions.set('mansa',localProvider('mansa',reserveMansa));
-if(local&&!process.env.MONIERATE_API_KEY)sessions.set('monierate',localProvider('monierate'));
+if(local&&!process.env.MANSA_API_KEY)sessions.set('mansa',localProvider('mansa',reserveMansa,fetch,credentialEntry));
+if(local&&!process.env.MONIERATE_API_KEY)sessions.set('monierate',localProvider('monierate',undefined,fetch,credentialEntry));
+for(const session of sessions.values())await session.restore();
 const types={'/':'text/html; charset=utf-8','/index.html':'text/html; charset=utf-8','/style.css':'text/css; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/live.js':'text/javascript; charset=utf-8'};
 http.createServer(async(req,res)=>{
   const send=(status,type,body,extra={})=>{res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",...extra});res.end(req.method==='HEAD'?undefined:body)};
@@ -40,7 +42,7 @@ http.createServer(async(req,res)=>{
       const entries=[...sessions];
       const [data,...quotes]=await Promise.all([market(process.env),...entries.map(([,session])=>session.current())]);
       entries.forEach(([provider],index)=>{
-        data.sources[provider]=quotes[index];
+        data.sources[provider]={...quotes[index],storage:sessions.get(provider).storage()};
         data[provider==='mansa'?'localMansa':'localMonierate']=true;
       });
       data.generatedAt=new Date().toISOString();

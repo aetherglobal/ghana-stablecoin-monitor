@@ -17,3 +17,17 @@ jobs:
       - run: npm run build
       - run: node --check dist/server/index.js
       - run: node scripts/check-worker.mjs
+      - run: npm ci --ignore-scripts
+      - name: Test credential persistence in an isolated Linux keyring
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gnome-keyring dbus
+          export MONITOR_TEST_ID="$(openssl rand -hex 16)"
+          export XDG_RUNTIME_DIR="$(mktemp -d)"
+          export XDG_DATA_HOME="$(mktemp -d)"
+          dbus-run-session -- bash -ec '
+            openssl rand -hex 32 | gnome-keyring-daemon --unlock --components=secrets
+            node scripts/check-keyring.mjs save
+            node scripts/check-keyring.mjs restore
+            node scripts/check-keyring.mjs verify
+          '

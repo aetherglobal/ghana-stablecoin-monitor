@@ -23,16 +23,24 @@ If Mansa is unavailable or stale, both premiums are hidden. A missing or stale B
 
 ## Connect Mansa and Monierate from the localhost dashboard
 
-1. Run `npm start` and open http://127.0.0.1:3000. Leave the relevant API keys out of your environment and .env to use the website controls.
+1. Run `npm ci` once after updating, then `npm start` and open http://127.0.0.1:3000. Leave the relevant API keys out of your environment and .env to use the website controls.
 2. Choose **Connect Monierate** in **Monierate USDT/GHS** above recorded market intelligence, or **Connect Mansa** in **Multi-venue composite**.
-3. Paste the raw key in the masked field and choose **Check and connect**. The dashboard clears the field immediately. Each provider connects independently.
-4. Choose **Replace Monierate key** or **Replace Mansa key** to change a connection. A failed check leaves the previous connection intact. **Disconnect** affects only the selected provider. Reload other tabs to clear previously displayed data.
+3. Paste the raw key in the masked field, leave **Remember on this computer** checked and choose **Check and connect**. The dashboard clears the field immediately. Each provider connects independently.
+4. Choose **Replace Monierate key** or **Replace Mansa key** to change a connection. A failed check leaves the previous connection intact. **Disconnect and forget** removes the saved key and disconnects the selected provider. Reload other tabs to clear previously displayed data.
 
 Monierate verification requests USDT/GHS platform quotes. A valid key without usable platform data cannot establish a connection. The check does not request paid mid-market quotes or use the Mansa budget. Mansa verification uses one normal budgeted request. Each successful check seeds the corresponding cache. Check freshness before using a quote.
 
-Use this only on a trusted, single-user computer. All tabs and browsers using the same local server share its connections until you disconnect or stop the server with Ctrl+C. Closing a tab leaves them active. Saved observations and the daily Mansa attempt counter remain after disconnect. The app does not persist website keys in files, exports or browser storage. Decline browser password-saving prompts and avoid sharing network traces.
+Use this only on a trusted, single-user computer. All tabs and browsers using the same local server share its connections until you disconnect or stop the server with Ctrl+C. Closing a tab leaves them active. Saved observations and the daily Mansa attempt counter remain after disconnect. The app does not write website keys into project files, exports or browser storage. Decline browser password-saving prompts and avoid sharing network traces.
 
 The server receives keys via same-origin JSON POST to `/api/local/monierate` or `/api/local/mansa` over loopback. It sends each key only to its provider via HTTPS. A startup key disables website controls for that provider only. Both routes are disabled in trusted proxy mode, on non-loopback bindings and on Worker deployments. Never expose the local server via a tunnel or proxy.
+
+### Remember keys across restarts
+
+A successful check stores the key under your OS account using macOS Keychain, Windows Credential Manager or Linux Secret Service (for example an unlocked GNOME Keyring). The service names are `Ghana Stablecoin Monitor - mansa` and `Ghana Stablecoin Monitor - monierate`. They are shared by local checkouts under the same user. Session-only keys from earlier versions need to be entered once after upgrading. No existing .env or terminal keys are automatically copied. Remove startup overrides to use saved keys.
+
+Run `npm start` as the same OS user. The server restores both keys automatically. Restoring credentials alone makes no provider calls. Opening the dashboard triggers normal budgeted requests. If a provider rejects a saved key, replace it or disconnect and forget it. Removing a local copy does not revoke the provider key.
+
+Clear **Remember on this computer** for a session-only connection. This also removes the previous saved key after successful replacement. A locked or unavailable keyring leaves session-only access available and cannot delete an inaccessible saved entry. Run `npm ci`, unlock your OS keyring and restart. If necessary remove the named entry using your system credential manager. No plaintext fallback is used. The feature is for a trusted desktop, not a shared account, remote server or Docker container.
 
 ## Local session with a hidden Mansa prompt
 
@@ -42,7 +50,7 @@ Install Node.js 22 or newer. From the extracted repository folder, run the follo
 npm run local
 ```
 
-Paste the API key when prompted and press Enter. The terminal displays no characters. Press Enter with an empty prompt to skip Mansa. The launcher uses 127.0.0.1 on port 3000, skips the .env file and keeps the key in the server process for this session. It sends the key to Mansa over HTTPS when the dashboard requests market data. Never include the key in the command line.
+Paste the API key when prompted and press Enter. The terminal displays no characters. Press Enter to skip the prompt and allow the normal saved-key lookup. The launcher uses 127.0.0.1 on port 3000, skips the .env file and keeps the key in the server process for this session. It sends the key to Mansa over HTTPS when the dashboard requests market data. Never include the key in the command line.
 
 Open http://127.0.0.1:3000 and check the Mansa card. **Current** confirms a validated observation. If unavailable, inspect only `sources.mansa.error` at http://127.0.0.1:3000/api/market. For a 401 or 403 check your key and plan with Mansa. Press Ctrl+C to stop, then restart to try another key. If port 3000 is busy, stop the other instance before launching.
 
@@ -53,6 +61,7 @@ No dependencies or API credentials are needed for the public data sources.
 ```sh
 git clone https://github.com/aetherglobal/ghana-stablecoin-monitor.git
 cd ghana-stablecoin-monitor
+npm ci
 cp .env.example .env
 npm test
 npm start
@@ -122,7 +131,7 @@ The repository's CI verifies source syntax, data adapters, cache/failure behavio
 - `GET /api/health`: readiness, schema version.
 - `GET /api/market`: normalized provider records and source status; no raw upstream response or API key. The source's observed timestamp and retrieval/check times are distinct.
 - `src/market.mjs`: public-source adapters, direction normalization, positive-number and timestamp validation, caching, freshness policy, and order-book fill calculation.
-- `src/server.mjs`: zero-dependency Node HTTP server.
+- `src/server.mjs`: Node HTTP server with optional desktop credential storage.
 - `src/worker.mjs`: Worker adapter.
 - `public/`: responsive dashboard and calculator.
 - `scripts/build.mjs`: makes a standalone Worker module.
@@ -177,7 +186,7 @@ The indicated midpoint premium was +4.66%. The browser displayed both sides and 
 
 ### Release checks
 
-Run from the source root with a current Node 22 LTS patch or Node 24 LTS. There is no dependency installation step.
+Run from the source root with a current Node 22 LTS patch or Node 24 LTS. Run `npm ci` for desktop keyring support.
 
 ```sh
 npm test

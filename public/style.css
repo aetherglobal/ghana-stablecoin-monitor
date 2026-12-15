@@ -10,3 +10,5 @@
 #monierateError{color:#984215}
 #monierateMessage:empty,#monierateError:empty{display:none}
 #monierateDialog .dialog-actions{flex-wrap:wrap}
+.form-fields .remember-key{display:flex;align-items:center;gap:9px;cursor:pointer}
+.form-fields .remember-key input{width:17px;height:17px;min-height:0;margin:0;accent-color:#17664e}

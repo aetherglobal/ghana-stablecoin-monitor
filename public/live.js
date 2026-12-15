@@ -52,6 +52,13 @@ function depth(){const source=latestData?.sources?.book,book=source?.data;tag('b
  const result='Estimated '+(side==='sell'?'proceeds':'cost')+': GH₵'+fmt(total,2)+' · VWAP '+cash(total/filled)+' / USDT. '+(remaining>1e-9?'Partial fill: '+fmt(filled)+' of '+fmt(amount)+' USDT.':'Full amount visible in sampled levels.');
  set('depthResult',result);
 }
+function showStorage(name,feed){
+ const {available,saved}=feed?.storage??{};
+ set('disconnect'+name,saved?'Disconnect and forget':'Disconnect');
+ set(name.toLowerCase()+'Storage',saved?'Saved in your system credential store.':
+   available?(feed.status==='not-configured'?'':'Session only.'):
+   'Session only. Secure storage unavailable. Run npm ci, unlock your system credential store and restart.');
+}
 function renderMonierate(){
  const feed=latestData?.sources?.monierate;
  const panel=el('monieratePanel');
@@ -59,6 +66,7 @@ function renderMonierate(){
  const linked=!!feed&&feed.status!=='not-configured';
  panel.hidden=!local&&!linked;
  el('monierateControls').hidden=!local;
+ if(local)showStorage('Monierate',feed);
  el('disconnectMonierate').hidden=!linked;
  set('connectMonierate',linked?'Replace Monierate key':'Connect Monierate');
  el('monierateTable').hidden=!linked;
@@ -104,6 +112,7 @@ function render(){
  const local=latestData.localMansa===true;
  const linked=m?.status!=='not-configured';
  el('mansaControls').hidden=!local;
+ if(local)showStorage('Mansa',m);
  el('disconnectMansa').hidden=!linked;
  set('connectMansa',linked?'Replace Mansa key':'Connect Mansa');
  set('mansaDetail',local&&!linked?'Connect your Mansa account to see the composite and premiums.':m?.data?'Observation '+when(m.data.time)+' · '+statusText[m.status]+' · '+fmt(m.data.offers,0)+' sampled offers · '+(Number.isFinite(m.data.depth)?'US$'+fmt(m.data.depth,0):'unreported')+' sampled depth. Source: Mansa Markets.':m?.status==='not-configured'?'Enable the licensed Mansa data API via server-side configuration (MANSA_ENABLED and MANSA_API_KEY).':'Composite feed unavailable; no synthetic benchmark is generated.');
@@ -134,6 +143,13 @@ function bindKeyDialog(name){
    set(provider+'Error','');
    set(provider+'Message','');
    el(provider+'Key').value='';
+   const storage=latestData.sources[provider]?.storage;
+   const remember=el(provider+'Remember');
+   remember.disabled=!storage?.available;
+   remember.checked=!!storage?.available;
+   set(provider+'Hint',!storage?.available?'Secure storage unavailable. This connection lasts until the server stops.':
+     storage.saved?'Uncheck to remove the saved key and keep the replacement for this session only.':
+     'Save in your system credential store and reconnect after restarts. Only use on a trusted, single-user computer.');
    keyDialog.showModal();
   };
   keyDialog.oncancel=event=>{if(changing)event.preventDefault()};
@@ -143,7 +159,7 @@ function bindKeyDialog(name){
    if(changing||!latestData?.['local'+name])return;
    const connect=action==='connect';
    const input=el(provider+'Key');
-   const body=JSON.stringify(connect?{action,key:input.value.trim()}:{action});
+   const body=JSON.stringify(connect?{action,key:input.value.trim(),remember:el(provider+'Remember').checked}:{action});
    input.value='';
    changing=true;
    const controls=['save'+name,'cancel'+name,'connect'+name,'disconnect'+name,provider+'Key'];
@@ -153,7 +169,7 @@ function bindKeyDialog(name){
    set(provider+'Message','');
    try{
      const r=await fetch('/api/local/'+provider,{method:'POST',mode:'same-origin',redirect:'error',cache:'no-store',
-       headers:{'Content-Type':'application/json','X-Monitor-Action':provider},body,signal:AbortSignal.timeout(15000)});
+       headers:{'Content-Type':'application/json','X-Monitor-Action':provider},body,signal:AbortSignal.timeout(60000)});
      const result=await r.json();
      if(!r.ok){
        if(result.budget&&latestData?.sources?.[provider]){

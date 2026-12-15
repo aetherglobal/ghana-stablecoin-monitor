@@ -18,6 +18,7 @@
 </div><p class="bodycopy" id="mansaDetail">Enable the licensed Mansa data API via a server-side secret. The direct exchange ticker above is independent of the composite index.</p><p class="footnote" id="mansaBudget" hidden></p><div id="mansaControls" hidden>
   <button type="button" class="button secondary" id="connectMansa">Connect Mansa</button>
   <button type="button" class="text-button" id="disconnectMansa" hidden>Disconnect</button>
+  <p class="footnote" id="mansaStorage"></p>
   <p class="footnote" role="status" id="mansaMessage"></p>
 </div>
 <button class="text-button" id="recordMansa" disabled>Record latest composite observation</button></article></div>
@@ -26,6 +27,7 @@
 <div id="monierateControls" hidden>
   <button type="button" class="button secondary" id="connectMonierate">Connect Monierate</button>
   <button type="button" class="text-button" id="disconnectMonierate" hidden>Disconnect</button>
+  <p class="footnote" id="monierateStorage"></p>
   <p class="footnote" role="status" id="monierateMessage"></p>
 </div>
 <div id="monierateTable" style="overflow-x:auto" hidden><table><thead><tr><th>Platform</th><th>Mode</th><th>Buy (GHS)</th><th>Sell (GHS)</th><th>Updated</th><th>Status</th></tr></thead><tbody id="monierateRows"></tbody></table></div>
@@ -49,7 +51,8 @@
     <div class="dialog-head"><h2 id="mansaTitle">Connect Mansa</h2></div>
     <div class="form-fields">
       <label>Mansa API key<input id="mansaKey" type="password" required maxlength="2048" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="Paste your key" autofocus></label>
-      <p class="bodycopy">Your local server keeps the key in memory for all tabs until you disconnect or stop the server. Closing this tab leaves Mansa connected.</p>
+      <label class="remember-key"><input type="checkbox" id="mansaRemember"> Remember on this computer</label>
+      <p class="footnote" id="mansaHint"></p>
       <p class="footnote">Checking a new key uses one of 30 daily attempts. A failed check leaves the previous connection unchanged.</p>
       <div id="mansaError" role="alert"></div>
     </div>
@@ -64,7 +67,8 @@
     <div class="dialog-head"><h2 id="monierateTitle">Connect Monierate</h2></div>
     <div class="form-fields">
       <label>Monierate API key<input id="monierateKey" type="password" required maxlength="2048" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="Paste your key" autofocus></label>
-      <p class="bodycopy">Your local server keeps the key in memory for all tabs until you disconnect or stop the server. Closing this tab leaves Monierate connected.</p>
+      <label class="remember-key"><input type="checkbox" id="monierateRemember"> Remember on this computer</label>
+      <p class="footnote" id="monierateHint"></p>
       <p class="footnote">The check requests USDT/GHS platform quotes from Monierate. A failed check leaves the previous connection unchanged.</p>
       <div id="monierateError" role="alert"></div>
     </div>
