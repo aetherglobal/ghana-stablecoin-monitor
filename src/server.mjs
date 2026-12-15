@@ -19,7 +19,7 @@ const localToken=randomBytes(32).toString('hex');
 if(local&&!process.env.MANSA_API_KEY)sessions.set('mansa',localProvider('mansa',reserveMansa,fetch,credentialEntry));
 if(local&&!process.env.MONIERATE_API_KEY)sessions.set('monierate',localProvider('monierate',undefined,fetch,credentialEntry));
 for(const session of sessions.values())await session.restore();
-const types={'/':'text/html; charset=utf-8','/index.html':'text/html; charset=utf-8','/style.css':'text/css; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/live.js':'text/javascript; charset=utf-8'};
+const types={'/inter.woff2':'font/woff2','/OFL.txt':'text/plain','/':'text/html; charset=utf-8','/index.html':'text/html; charset=utf-8','/style.css':'text/css; charset=utf-8','/app.js':'text/javascript; charset=utf-8','/live.js':'text/javascript; charset=utf-8'};
 http.createServer(async(req,res)=>{
   const send=(status,type,body,extra={})=>{res.writeHead(status,{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",...extra});res.end(req.method==='HEAD'?undefined:body)};
   try{

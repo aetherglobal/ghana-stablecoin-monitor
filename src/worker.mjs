@@ -40,5 +40,5 @@ export default {async fetch(request,env={}){
   }
   const path=u.pathname==='/'?'/index.html':u.pathname;
   const asset=ASSETS[path];if(!asset)return json({error:'Not found'},404);
-  return new Response(request.method==='HEAD'?null:asset.body,{headers:{...headers,'content-type':asset.type,'cache-control':'no-cache'}});
+  return new Response(request.method==='HEAD'?null:asset.base64?Uint8Array.from(atob(asset.base64),c=>c.charCodeAt(0)):asset.body,{headers:{...headers,'content-type':asset.type,'cache-control':'no-cache'}});
 }};

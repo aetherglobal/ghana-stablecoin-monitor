@@ -1,6 +1,6 @@
 import {readFile,mkdir,writeFile,copyFile} from 'node:fs/promises';
-const types={'index.html':'text/html; charset=utf-8','style.css':'text/css; charset=utf-8','app.js':'text/javascript; charset=utf-8','live.js':'text/javascript; charset=utf-8'};
-const assets={};
+const types={'OFL.txt':'text/plain','index.html':'text/html; charset=utf-8','style.css':'text/css; charset=utf-8','app.js':'text/javascript; charset=utf-8','live.js':'text/javascript; charset=utf-8'};
+const assets={'/inter.woff2':{type:'font/woff2',base64:await readFile('public/inter.woff2','base64')}};
 for(const [file,type] of Object.entries(types)) assets['/'+file]={type,body:await readFile('public/'+file,'utf8')};
 await mkdir('dist/server',{recursive:true});
 await writeFile('dist/server/assets.generated.mjs','export const ASSETS='+JSON.stringify(assets)+';\n');

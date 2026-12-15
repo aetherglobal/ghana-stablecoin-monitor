@@ -1,82 +1,952 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Ghana Stablecoin Monitor</title><meta name="description" content="Ghana stablecoin market intelligence and pricing workspace."><link rel="stylesheet" href="style.css"></head>
-<body>
-<aside class="sidebar"><div class="brand"><div class="mark"><span>₵</span></div><div><strong>Ghana Stablecoin</strong><small>MONITOR</small></div></div>
-<div class="nav-label">MARKET INTELLIGENCE</div><nav aria-label="Dashboard"><button class="nav active" data-page="overview"><span>◫</span> Overview</button><button class="nav" data-page="venues"><span>≋</span> Market quotes</button><button class="nav" data-page="history"><span>◔</span> Rate history</button><button class="nav" data-page="pricing"><span>⇄</span> Pricing calculator</button><button class="nav" data-page="sources"><span>⚙</span> Data sources</button></nav>
-<div class="side-bottom"><div class="mini-flag"><i></i><i>★</i><i></i></div><div><strong>Ghana</strong><small>GHS · Africa/Accra</small></div></div></aside>
-<main><header class="topbar"><div class="crumb"><span>Market intelligence</span><span class="slash">/</span><strong id="pageName">Overview</strong></div><div class="top-actions"><span class="connection" id="liveStatus"><i></i> Connecting…</span><button class="button primary" id="quickAdd">＋ Add quote</button></div></header>
-<div class="workspace">
-<section id="overview" class="page">
-<div class="page-head"><div><div class="eyebrow">GHANA · STABLECOIN FX</div><h1>USDT / GHS</h1><p>Monitor local stablecoin pricing against the official dollar exchange rate.</p></div><button class="button secondary export" data-export="quotes">↓ Export quotes</button></div>
-<article class="panel live-panel" id="livePanel"><div class="panel-head"><div><div class="eyebrow live-eyebrow">LIVE MARKET CONNECTION</div><h2>Quidax USDT / GHS order book</h2><p id="liveTimestamp">Connecting to the public market-data API…</p></div><div class="live-actions"><label class="switch-label"><input type="checkbox" id="autoRefresh" checked> Auto-refresh</label><button class="button secondary" id="refreshLive">Refresh rates</button></div></div>
-<div class="live-grid"><div class="live-card"><span>Customer sells USDT (bid)</span><strong id="liveSell">—</strong><small id="liveSellNote">Waiting for source</small></div><div class="live-card"><span>Customer buys USDT (ask)</span><strong id="liveBuy">—</strong><small id="liveBuyNote">Waiting for source</small></div><div class="live-card"><span>Exchange midpoint</span><strong id="liveMid">—</strong><small id="liveSpread">Spread unavailable</small></div><div class="live-card"><span>Bank of Ghana USD/GHS</span><strong id="liveBog">—</strong><small id="liveBogDate">Waiting for source</small></div><div class="live-card premium-live"><span>Exchange premium</span><strong id="livePremium">—</strong><small>vs. BoG USD benchmark</small></div></div>
-<div class="live-foot"><p id="liveNotice" aria-live="polite">Live rates will appear only when a valid upstream response is received.</p><button class="text-button" id="useLiveCalc" disabled>Use live quote in calculator</button></div></article>
-<div class="live-secondary"><article class="panel"><div class="panel-head"><div><h2>Order-book depth</h2><p id="depthTime">Quidax · displayed levels only</p></div><span id="bookStatus" class="tag amber">Connecting</span></div><div class="depth-grid"><div><span>Available bids (USDT)</span><strong id="bidDepth">—</strong></div><div><span>Available asks (USDT)</span><strong id="askDepth">—</strong></div></div><div class="twocol"><label>Transaction side<select id="depthSide"><option value="sell">Sell USDT</option><option value="buy">Buy USDT</option></select></label><label>USDT amount<input type="number" id="depthAmount" min="0.01" step="any" value="10000"></label></div><div class="subnotice" id="depthResult">Order-book estimate unavailable.</div><p class="footnote">Indicative fill across the returned levels; excludes venue, network and settlement fees. No trade is executed.</p></article>
-<article class="panel"><div class="panel-head"><div><h2>Multi-venue composite</h2><p>Mansa Markets Stablecoin Premium Index</p></div><span id="mansaStatus" class="tag amber">Not configured</span></div><div class="depth-grid"><div><span>Composite midpoint</span><strong id="mansaMid">—</strong></div><div><span>Premium vs. Mansa reference</span><strong id="mansaPremium">—</strong></div>
-<div><span>Bank of Ghana USD/GHS</span><strong id="mansaBogRate">—</strong></div>
-<div><span>Premium vs. Bank of Ghana</span><strong id="mansaBogPremium">—</strong></div>
-</div><p class="bodycopy" id="mansaDetail">Enable the licensed Mansa data API via a server-side secret. The direct exchange ticker above is independent of the composite index.</p><p class="footnote" id="mansaBudget" hidden></p><div id="mansaControls" hidden>
-  <button type="button" class="button secondary" id="connectMansa">Connect Mansa</button>
-  <button type="button" class="text-button" id="disconnectMansa" hidden>Disconnect</button>
-  <p class="footnote" id="mansaStorage"></p>
-  <p class="footnote" role="status" id="mansaMessage"></p>
-</div>
-<button class="text-button" id="recordMansa" disabled>Record latest composite observation</button></article></div>
-<article class="panel" id="monieratePanel" hidden>
-<div class="panel-head"><div><h2>Monierate USDT/GHS</h2><p id="monierateNote"></p></div><a href="https://docs.monierate.com/api-reference/rates/platforms" target="_blank" rel="noopener">API guide</a></div>
-<div id="monierateControls" hidden>
-  <button type="button" class="button secondary" id="connectMonierate">Connect Monierate</button>
-  <button type="button" class="text-button" id="disconnectMonierate" hidden>Disconnect</button>
-  <p class="footnote" id="monierateStorage"></p>
-  <p class="footnote" role="status" id="monierateMessage"></p>
-</div>
-<div id="monierateTable" style="overflow-x:auto" hidden><table><thead><tr><th>Platform</th><th>Mode</th><th>Buy (GHS)</th><th>Sell (GHS)</th><th>Updated</th><th>Status</th></tr></thead><tbody id="monierateRows"></tbody></table></div>
-</article>
-<div class="section-head"><h2>Recorded market intelligence</h2><span class="tag amber">Historical / manual</span></div>
-<div class="notice" id="freshness"><span class="notice-icon">i</span><div><strong>Recorded snapshots, not live prices</strong><span>Historical benchmark and saved provider quotations are retained independently of the live exchange feed.</span></div><button class="text-button" data-go="sources">Manage sources</button></div>
-<div class="metrics" id="metrics"></div>
-<div class="columns"><article class="panel chart-panel"><div class="panel-head"><div><h2>Recorded composite pricing</h2><p>GHS per 1 USDT · latest composite observation</p></div><span class="tag">Composite index</span></div><div id="rangeChart"></div><div class="legend"><span><i class="dot official"></i> USD reference</span><span><i class="dot buy"></i> User sells USDT</span><span><i class="dot sell"></i> User buys USDT</span></div><p class="footnote" id="indexSource"></p></article>
-<article class="panel"><div class="panel-head"><div><h2>Recorded composite liquidity</h2><p>Composite sample coverage</p></div><span class="tag">Observed</span></div><div class="liquidity" id="liquidity"></div><div class="subnotice">Displayed depth is advertised capacity across sampled offers, not guaranteed executable volume.</div></article></div>
-<article class="panel"><div class="panel-head"><div><h2>Recorded venue comparison</h2><p>Latest recorded quotations · before unreported fees</p></div><button class="text-button" data-go="venues">All market quotes</button></div><div id="overviewTable" class="table-wrap"></div></article>
-</section>
-<section id="venues" class="page hidden"><div class="page-head"><div><div class="eyebrow">USDT / GHS</div><h1>Market quotes</h1><p>Compare providers and filter by transaction size. Quotes are indicative until confirmed by a provider.</p></div><button class="button secondary export" data-export="quotes">↓ Export CSV</button></div>
-<article class="panel"><div class="filters"><div><label for="side">Transaction</label><select id="side"><option value="sell">Sell USDT · receive GHS</option><option value="buy">Buy USDT · pay GHS</option></select></div><div><label for="volume">Amount (USDT)</label><input type="number" min="0.01" step="any" id="volume" value="10000"></div><div><label for="kind">Market</label><select id="kind"><option value="all">All providers</option><option>P2P</option><option>Exchange</option><option>OTC</option></select></div><div><label for="known">Capacity</label><select id="known"><option value="all">Include unknown limits</option><option value="confirmed">Known eligible only</option></select></div></div><div class="results-row" id="venueSummary"></div><div class="table-wrap" id="venueTable"></div></article><div class="subnotice spacious">OTC quotes should be entered using executable dealer prices, their validity and known size limits. Unknown fee or volume data is never treated as confirmed.</div></section>
-<section id="history" class="page hidden"><div class="page-head"><div><div class="eyebrow">TIME SERIES</div><h1>Rate history</h1><p>Track observed composite rates and their premium over the USD benchmark.</p></div><div class="button-row"><button class="button secondary export" data-export="history">↓ Export CSV</button><button class="button primary" id="importHistory">Import CSV</button></div></div><article class="panel"><div class="panel-head"><div><h2>USDT midpoint and USD reference</h2><p>Recorded observations only · no simulated history</p></div><div class="segmented"><button class="historyRange" data-range="7">7D</button><button class="historyRange" data-range="30">30D</button><button class="historyRange active" data-range="all">All</button></div></div><div id="historyChart"></div><div class="legend"><span><i class="dot sell"></i> USDT midpoint</span><span><i class="dot official"></i> USD benchmark</span></div></article><article class="panel"><div class="panel-head"><div><h2>Recorded observations</h2><p>Import the provider's daily fixings or add your own composite benchmark.</p></div><button class="button secondary" id="addIndex">＋ Record benchmark</button></div><div id="historyTable" class="table-wrap"></div></article></section>
-<section id="pricing" class="page hidden"><div class="page-head"><div><div class="eyebrow">TRANSACTION WORKSPACE</div><h1>Pricing calculator</h1><p>Model net cedi proceeds, acquisition costs and indicative Ghana–China cross rates.</p></div></div><div class="columns"><article class="panel"><div class="panel-head"><div><h2>USDT / GHS conversion</h2><p>Editable scenario inputs</p></div></div><div class="form-fields"><label>Transaction<select id="calcSide"><option value="sell">Sell USDT</option><option value="buy">Buy USDT</option></select></label><label>USDT amount<input id="calcAmount" type="number" min="0" step="any" value="10000"></label><label>GHS per USDT<input id="calcRate" type="number" min="0" step="any" value="12.1782"></label><div class="twocol"><label>Fee (%)<input id="calcFee" type="number" min="0" max="100" step="any" value="0"></label><label>Fixed fee (GHS)<input id="calcFixed" type="number" min="0" step="any" value="0"></label></div><label>USD benchmark (GHS)<input id="calcOfficial" type="number" min="0" step="any" value="11.97"></label><button class="button secondary" id="useIndex">Use latest composite rates</button></div><div class="calc-result" id="calcResult"></div></article><article class="panel"><div class="panel-head"><div><h2>Ghana–China corridor</h2><p>Illustrative GHS → USDT → CNY settlement</p></div></div><div class="form-fields"><label>Available cedis (GHS)<input id="corrGhs" type="number" min="0" step="any" value="100000"></label><label>Cost to buy 1 USDT (GHS)<input id="corrBuy" type="number" min="0" step="any" value="12.7546"></label><label>Net CNY received per USDT<input id="corrCny" type="number" min="0" step="any" placeholder="Enter executable CNY quote"></label><label>Total transfer fee (USDT)<input id="corrFee" type="number" min="0" step="any" value="0"></label></div><div class="calc-result" id="corrResult"></div><p class="footnote">Provide a confirmed counterparty quote for the CNY leg. No USDT/CNY market feed is connected.</p></article></div></section>
-<section id="sources" class="page hidden"><div class="page-head"><div><div class="eyebrow">DATA QUALITY</div><h1>Data sources</h1><p>Source attribution, manual refresh tools and integration readiness.</p></div></div><article class="panel"><div class="panel-head"><div><h2>Market data connections</h2><p>Open the source, verify the timestamp, then record or import its data.</p></div></div><div class="source-list"><div><div class="source-icon">Q</div><div><h3>Quidax</h3><p>Public spot ticker and displayed order-book levels for USDT/GHS. No key required.</p><a href="https://docs.quidax.io/reference/fetch-a-market-ticker" target="_blank" rel="noopener">Ticker API</a> · <a href="https://docs.quidax.io/reference/fetch-depth-data-for-a-market" target="_blank" rel="noopener">Depth API</a></div><span class="tag" id="quidaxSourceStatus">Live connection</span></div><div><div class="source-icon">M</div><div><h3>Mansa Markets</h3><p>Composite stablecoin FX, hourly sampling, historical fixings and liquidity coverage.</p><a href="https://www.mansamarkets.com/stablecoins/ghana" target="_blank" rel="noopener">Market index</a> · <a href="https://mansaapi.com/docs" target="_blank" rel="noopener">API documentation</a> · <a href="https://www.mansamarkets.com/stablecoins/data/ghs.csv" target="_blank" rel="noopener">History CSV</a></div><span class="tag amber">API key required</span></div><div><div class="source-icon">S</div><div><h3>StableRate / Monierate</h3><p>Exchange and P2P provider-level quotations. Source of initial venue snapshot.</p><a href="https://stablerate.co/USDT-GHS" target="_blank" rel="noopener">GHS comparison</a> · <a href="https://www.stablerate.co/api" target="_blank" rel="noopener">API access</a></div><span class="tag amber">API key required</span></div><div><div class="source-icon">₵</div><div><h3>Bank of Ghana</h3><p>Official daily USD/GHS benchmark. The server reads the published USD/GHS table.</p><a href="https://www.bog.gov.gh/treasury-and-the-markets/daily-interbank-fx-rates/" target="_blank" rel="noopener">Official interbank rates</a></div><span class="tag" id="bogSourceStatus">Automatic lookup</span></div></div></article><article class="panel"><div class="panel-head"><div><h2>Maintain the dataset</h2><p>Records are saved in this browser, not shared between devices.</p></div></div><div class="action-grid"><button class="button secondary" id="sourceAddQuote">Record a venue quotation</button><button class="button secondary" id="sourceAddIndex">Record a benchmark</button><button class="button secondary" id="sourceImport">Import daily history CSV</button><button class="button secondary export" data-export="all">Export workspace JSON</button><button class="button secondary" id="importWorkspace">Import workspace JSON</button></div><div class="subnotice spacious">Public Quidax and Bank of Ghana data refresh automatically while the dashboard is open. Additional market-data feeds require licensed access and secure server-side credentials. No keys are stored in this webpage.</div></article><article class="panel"><h2>Methodology</h2><p class="bodycopy">Market midpoint = (customer buy rate + customer sell rate) / 2. Premium = (midpoint / official USD rate − 1) × 100. Spread = buy − sell; percent spread uses the midpoint as denominator. The composite benchmark is distinct from individual venue quotes. The liquidity figure is sampled advertised depth, not guaranteed availability. Effective rates include only explicitly entered fees; quotes are not executable unless verified.</p><p class="bodycopy">Source information: Mansa Markets Stablecoin Premium Index, StableRate's USDT/GHS comparison, and Bank of Ghana daily interbank data. Before using provider data commercially, confirm your licence and applicable regulatory requirements.</p></article></section>
-<footer>Ghana Stablecoin Monitor <span>Market intelligence · Not an exchange or execution venue</span></footer>
-</div></main>
-<dialog id="mansaDialog" aria-labelledby="mansaTitle">
-  <form id="mansaForm" method="dialog" autocomplete="off">
-    <div class="dialog-head"><h2 id="mansaTitle">Connect Mansa</h2></div>
-    <div class="form-fields">
-      <label>Mansa API key<input id="mansaKey" type="password" required maxlength="2048" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="Paste your key" autofocus></label>
-      <label class="remember-key"><input type="checkbox" id="mansaRemember"> Remember on this computer</label>
-      <p class="footnote" id="mansaHint"></p>
-      <p class="footnote">Checking a new key uses one of 30 daily attempts. A failed check leaves the previous connection unchanged.</p>
-      <div id="mansaError" role="alert"></div>
-    </div>
-    <div class="dialog-actions">
-      <button type="button" class="button secondary" id="cancelMansa">Cancel</button>
-      <button type="submit" class="button primary" id="saveMansa">Check and connect</button>
-    </div>
-  </form>
-</dialog>
-<dialog id="monierateDialog" aria-labelledby="monierateTitle">
-  <form id="monierateForm" method="dialog" autocomplete="off">
-    <div class="dialog-head"><h2 id="monierateTitle">Connect Monierate</h2></div>
-    <div class="form-fields">
-      <label>Monierate API key<input id="monierateKey" type="password" required maxlength="2048" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="Paste your key" autofocus></label>
-      <label class="remember-key"><input type="checkbox" id="monierateRemember"> Remember on this computer</label>
-      <p class="footnote" id="monierateHint"></p>
-      <p class="footnote">The check requests USDT/GHS platform quotes from Monierate. A failed check leaves the previous connection unchanged.</p>
-      <div id="monierateError" role="alert"></div>
-    </div>
-    <div class="dialog-actions">
-      <button type="button" class="button secondary" id="cancelMonierate">Cancel</button>
-      <button type="submit" class="button primary" id="saveMonierate">Check and connect</button>
-    </div>
-  </form>
-</dialog>
-<dialog id="modal"><form id="modalForm"><div class="dialog-head"><h2 id="modalTitle"></h2><button class="close" type="button" aria-label="Close" id="closeModal">×</button></div><div id="modalFields" class="form-fields"></div><div id="formError" role="alert"></div><div class="dialog-actions"><button type="button" class="button secondary" id="cancelModal">Cancel</button><button type="submit" class="button primary">Save record</button></div></form></dialog>
-<input type="file" id="fileInput" hidden accept=".csv,.json,text/csv,application/json"><div id="toast" role="status"></div><script src="app.js"></script><script src="live.js"></script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>Ghana Stablecoin Monitor</title>
+    <meta
+      name="description"
+      content="Ghana stablecoin market intelligence and pricing workspace."
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <aside class="sidebar">
+      <div class="brand">
+        <svg width="37" height="40" viewBox="0 0 36 40" aria-hidden="true">
+          <path fill="#6548ed" d="M0 11 18 1 36 11 18 21Z" />
+          <path fill="#9a85ff" d="M0 15 18 25 36 15V22L18 32 0 22Z" />
+          <path fill="#4931bf" d="M0 25 18 35 36 25V30L18 40 0 30Z" />
+        </svg>
+        <div><strong>Ghana Stablecoin</strong><small>MONITOR</small></div>
+      </div>
+      <div class="nav-label">Workspace</div>
+      <nav aria-label="Dashboard">
+        <button class="nav active" data-page="overview" data-short="Overview">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="icon">
+            <path
+              d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"
+            /></svg
+          >Overview
+        </button>
+        <button class="nav" data-page="venues" data-short="Quotes">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="icon">
+            <path
+              d="M5 4v16m-2-9h4v5H3z M12 2v16m-2-12h4v6h-4z M19 7v15m-2-10h4v6h-4z"
+            /></svg
+          >Market quotes
+        </button>
+        <button class="nav" data-page="history" data-short="History">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="icon">
+            <path d="M3 4v16h18M6 14l5-6 4 4 6-8" /></svg
+          >Rate history
+        </button>
+        <button class="nav" data-page="pricing" data-short="Pricing">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="icon">
+            <path
+              d="M5 2h14v20H5zM8 6h8M9 11h.1M15 11h.1M9 16h.1M15 16h.1"
+            /></svg
+          >Pricing calculator
+        </button>
+        <button class="nav" data-page="sources" data-short="Sources">
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="icon">
+            <path
+              d="M3 6a9 4 0 1 0 18 0a9 4 0 1 0-18 0v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0"
+            /></svg
+          >Data sources
+        </button>
+      </nav>
+      <div class="side-bottom">
+        <div class="mini-flag" aria-hidden="true"><i></i><i>★</i><i></i></div>
+        <div><strong>Accra, Ghana</strong><small id="clock">GMT</small></div>
+      </div>
+    </aside>
+    <main>
+      <div class="workspace">
+        <header class="topbar">
+          <div id="pageName">Overview</div>
+          <div class="top-actions">
+            <button
+              class="button secondary export"
+              aria-label="Export quotes"
+              title="Export quotes"
+              data-export="quotes"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="icon">
+                <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></svg
+              >Export quotes</button
+            ><button class="button primary" id="quickAdd">
+              <svg aria-hidden="true" viewBox="0 0 24 24" class="icon">
+                <path d="M5 12h14M12 5v14" /></svg
+              >Add quote
+            </button>
+          </div>
+        </header>
+        <section id="overview" class="page">
+          <article id="livePanel">
+            <div class="pair">
+              <div class="coins" aria-hidden="true">
+                <svg width="34" height="34" viewBox="0 0 36 36">
+                  <circle cx="18" cy="18" r="18" fill="#20ac88" />
+                  <path fill="white" d="M8 8h20v4h-8v16h-4V12H8z" />
+                  <ellipse
+                    cx="18"
+                    cy="17"
+                    rx="13"
+                    ry="2.5"
+                    fill="none"
+                    stroke="white"
+                    stroke-width="1.4"
+                  />
+                </svg>
+                <div class="mini-flag" aria-hidden="true">
+                  <i></i><i>★</i><i></i>
+                </div>
+              </div>
+              <h1>USDT / GHS</h1>
+              <span class="connection" id="liveStatus"><i></i>Connecting…</span
+              ><span id="liveTimestamp">Checking Quidax…</span>
+              <div class="live-actions">
+                <label class="switch-label"
+                  ><input
+                    type="checkbox"
+                    id="autoRefresh"
+                    checked
+                  />Auto-refresh</label
+                ><button
+                  class="button secondary"
+                  id="refreshLive"
+                  title="Refresh rates"
+                  aria-label="Refresh rates"
+                >
+                  <svg aria-hidden="true" viewBox="0 0 24 24" class="icon">
+                    <path
+                      d="M20 4v6h-6M4 20v-6h6M20 10A8 8 0 0 0 5 7M4 14a8 8 0 0 0 15 3"
+                    />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="live-grid">
+              <div class="live-card violet">
+                <svg
+                  class="waves"
+                  viewBox="0 0 240 150"
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  <path d="M-10 88 Q75 165 148 100 T260 30" />
+                  <path d="M-10 93 Q75 168 148 103 T260 36" />
+                  <path d="M-10 98 Q75 171 148 106 T260 42" />
+                  <path d="M-10 103 Q75 174 148 109 T260 48" />
+                  <path d="M-10 108 Q75 177 148 112 T260 54" />
+                  <path d="M-10 113 Q75 180 148 115 T260 60" />
+                  <path d="M-10 118 Q75 183 148 118 T260 66" />
+                  <path d="M-10 123 Q75 186 148 121 T260 72" />
+                  <path d="M-10 128 Q75 189 148 124 T260 78" />
+                  <path d="M-10 133 Q75 192 148 127 T260 84" />
+                  <path d="M-10 138 Q75 195 148 130 T260 90" />
+                  <path d="M-10 143 Q75 198 148 133 T260 96" />
+                  <path d="M-10 148 Q75 201 148 136 T260 102" />
+                  <path d="M-10 153 Q75 204 148 139 T260 108" />
+                  <path d="M-10 158 Q75 207 148 142 T260 114" />
+                  <path d="M-10 163 Q75 210 148 145 T260 120" />
+                  <path d="M-10 168 Q75 213 148 148 T260 126" /></svg
+                ><span
+                  ><svg aria-hidden="true" viewBox="0 0 24 24" class="icon">
+                    <path
+                      d="M5 19L19 5M4 7a3 3 0 1 0 6 0a3 3 0 1 0-6 0M14 17a3 3 0 1 0 6 0a3 3 0 1 0-6 0"
+                    /></svg
+                  >USDT premium</span
+                ><strong id="livePremium">—</strong
+                ><small>vs. Bank of Ghana</small>
+              </div>
+              <div class="live-card mint">
+                <span
+                  ><svg aria-hidden="true" viewBox="0 0 24 24" class="icon">
+                    <path d="M6 18L18 6M6 6h12v12" /></svg
+                  >Best bid</span
+                ><strong id="liveSell">—</strong
+                ><small id="liveSellNote">Waiting for source</small>
+              </div>
+              <div class="live-card red">
+                <span
+                  ><svg aria-hidden="true" viewBox="0 0 24 24" class="icon">
+                    <path d="M6 18L18 6M6 6v12h12" /></svg
+                  >Best ask</span
+                ><strong id="liveBuy">—</strong
+                ><small id="liveBuyNote">Waiting for source</small>
+              </div>
+              <div class="live-card blue">
+                <span
+                  ><svg aria-hidden="true" viewBox="0 0 24 24" class="icon">
+                    <path d="M2 12h5l3-9 4 18 3-9h5" /></svg
+                  >Midpoint</span
+                ><strong id="liveMid">—</strong
+                ><small id="liveSpread">Waiting for source</small>
+              </div>
+              <div class="live-card gold">
+                <span
+                  ><svg aria-hidden="true" viewBox="0 0 24 24" class="icon">
+                    <path
+                      d="M2 8l10-5 10 5H2zM5 11v6m5-6v6m4-6v6m5-6v6M2 21h20"
+                    /></svg
+                  >Bank of Ghana</span
+                ><strong id="liveBog">—</strong
+                ><small id="liveBogDate">Waiting for source</small>
+              </div>
+            </div>
+            <p id="liveNotice" aria-live="polite"></p>
+          </article>
+          <div class="market">
+            <article class="panel book">
+              <div class="panel-head">
+                <h2>Market depth</h2>
+                <div class="segmented">
+                  <button id="showChart" class="active" aria-pressed="true">
+                    Chart</button
+                  ><button id="showLevels" aria-pressed="false">
+                    Order book
+                  </button>
+                </div>
+              </div>
+              <div class="totals">
+                <span>Bids <strong id="bidDepth">—</strong> USDT</span
+                ><span>Asks <strong id="askDepth">—</strong> USDT</span>
+              </div>
+              <div
+                id="depthChart"
+                role="img"
+                aria-label="Cumulative USDT by price in GHS"
+              >
+                Waiting for order book…
+              </div>
+              <div id="levels" hidden></div>
+              <div class="book-foot">
+                <span id="depthTime">Quidax · displayed levels only</span
+                ><span id="bookStatus" class="tag amber">Connecting</span>
+              </div>
+            </article>
+            <article class="panel simulator">
+              <h2>
+                <svg aria-hidden="true" viewBox="0 0 24 24" class="icon">
+                  <path
+                    d="M4 6h6m4 0h6M4 18h10m4 0h2M10 3v6h4V3zM14 15v6h4v-6z"
+                  /></svg
+                >Fill simulator
+              </h2>
+              <div class="twocol">
+                <label
+                  >Side<select id="depthSide">
+                    <option value="sell">Sell USDT</option>
+                    <option value="buy">Buy USDT</option>
+                  </select></label
+                ><label
+                  >Amount (USDT)<input
+                    type="number"
+                    id="depthAmount"
+                    min="0.01"
+                    step="any"
+                    value="1000"
+                /></label>
+              </div>
+              <div id="depthResult" role="status">
+                Order-book estimate unavailable.
+              </div>
+              <p class="footnote">
+                Estimates use visible levels and exclude fees. No trade is
+                placed.
+              </p>
+              <button class="button secondary" id="useLiveCalc" disabled>
+                Use live ticker in calculator
+                <svg aria-hidden="true" viewBox="0 0 24 24" class="icon">
+                  <path d="M4 12h16M14 6l6 6-6 6" />
+                </svg>
+              </button>
+            </article>
+          </div>
+          <div class="live-secondary">
+            <article class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Multi-venue composite</h2>
+                  <p>Mansa Markets Stablecoin Premium Index</p>
+                </div>
+                <span id="mansaStatus" class="tag amber">Not configured</span>
+              </div>
+              <div class="depth-grid">
+                <div>
+                  <span>Composite midpoint</span
+                  ><strong id="mansaMid">—</strong>
+                </div>
+                <div>
+                  <span>Premium vs. Mansa reference</span
+                  ><strong id="mansaPremium">—</strong>
+                </div>
+                <div>
+                  <span>Bank of Ghana USD/GHS</span
+                  ><strong id="mansaBogRate">—</strong>
+                </div>
+                <div>
+                  <span>Premium vs. Bank of Ghana</span
+                  ><strong id="mansaBogPremium">—</strong>
+                </div>
+              </div>
+              <p class="bodycopy" id="mansaDetail">
+                Enable the licensed Mansa data API via a server-side secret. The
+                direct exchange ticker above is independent of the composite
+                index.
+              </p>
+              <p class="footnote" id="mansaBudget" hidden></p>
+              <div id="mansaControls" hidden>
+                <button
+                  type="button"
+                  class="button secondary"
+                  id="connectMansa"
+                >
+                  Connect Mansa
+                </button>
+                <button
+                  type="button"
+                  class="text-button"
+                  id="disconnectMansa"
+                  hidden
+                >
+                  Disconnect
+                </button>
+                <p class="footnote" id="mansaStorage"></p>
+                <p class="footnote" role="status" id="mansaMessage"></p>
+              </div>
+              <button class="text-button" id="recordMansa" disabled>
+                Record latest composite observation
+              </button>
+            </article>
+            <article class="panel" id="monieratePanel" hidden>
+              <div class="panel-head">
+                <div>
+                  <h2>Monierate USDT/GHS</h2>
+                  <p id="monierateNote"></p>
+                </div>
+                <a
+                  href="https://docs.monierate.com/api-reference/rates/platforms"
+                  target="_blank"
+                  rel="noopener"
+                  >API guide</a
+                >
+              </div>
+              <div id="monierateControls" hidden>
+                <button
+                  type="button"
+                  class="button secondary"
+                  id="connectMonierate"
+                >
+                  Connect Monierate
+                </button>
+                <button
+                  type="button"
+                  class="text-button"
+                  id="disconnectMonierate"
+                  hidden
+                >
+                  Disconnect
+                </button>
+                <p class="footnote" id="monierateStorage"></p>
+                <p class="footnote" role="status" id="monierateMessage"></p>
+              </div>
+              <div id="monierateTable" style="overflow-x: auto" hidden>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Platform</th>
+                      <th>Mode</th>
+                      <th>Buy (GHS)</th>
+                      <th>Sell (GHS)</th>
+                      <th>Updated</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="monierateRows"></tbody>
+                </table>
+              </div>
+            </article>
+          </div>
+          <div class="section-head">
+            <h2>Recorded market intelligence</h2>
+            <span class="tag amber">Historical / manual</span>
+          </div>
+          <div class="notice" id="freshness">
+            <span class="notice-icon">i</span>
+            <div>
+              <strong>Recorded snapshots, not live prices</strong
+              ><span
+                >Historical benchmark and saved provider quotations are retained
+                independently of the live exchange feed.</span
+              >
+            </div>
+            <button class="text-button" data-go="sources">
+              Manage sources
+            </button>
+          </div>
+          <div class="metrics" id="metrics"></div>
+          <div class="columns">
+            <article class="panel chart-panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Recorded composite pricing</h2>
+                  <p>GHS per 1 USDT · latest composite observation</p>
+                </div>
+                <span class="tag">Composite index</span>
+              </div>
+              <div id="rangeChart"></div>
+              <div class="legend">
+                <span><i class="dot official"></i> USD reference</span
+                ><span><i class="dot buy"></i> User sells USDT</span
+                ><span><i class="dot sell"></i> User buys USDT</span>
+              </div>
+              <p class="footnote" id="indexSource"></p>
+            </article>
+            <article class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Recorded composite liquidity</h2>
+                  <p>Composite sample coverage</p>
+                </div>
+                <span class="tag">Observed</span>
+              </div>
+              <div class="liquidity" id="liquidity"></div>
+              <div class="subnotice">
+                Displayed depth is advertised capacity across sampled offers,
+                not guaranteed executable volume.
+              </div>
+            </article>
+          </div>
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Recorded venue comparison</h2>
+                <p>Latest recorded quotations · before unreported fees</p>
+              </div>
+              <button class="text-button" data-go="venues">
+                All market quotes
+              </button>
+            </div>
+            <div id="overviewTable" class="table-wrap"></div>
+          </article>
+        </section>
+        <section id="venues" class="page hidden">
+          <div class="page-head">
+            <div>
+              <div class="eyebrow">USDT / GHS</div>
+              <h1>Market quotes</h1>
+              <p>
+                Compare providers and filter by transaction size. Quotes are
+                indicative until confirmed by a provider.
+              </p>
+            </div>
+            <button class="button secondary export" data-export="quotes">
+              ↓ Export CSV
+            </button>
+          </div>
+          <article class="panel">
+            <div class="filters">
+              <div>
+                <label for="side">Transaction</label
+                ><select id="side">
+                  <option value="sell">Sell USDT · receive GHS</option>
+                  <option value="buy">Buy USDT · pay GHS</option>
+                </select>
+              </div>
+              <div>
+                <label for="volume">Amount (USDT)</label
+                ><input
+                  type="number"
+                  min="0.01"
+                  step="any"
+                  id="volume"
+                  value="10000"
+                />
+              </div>
+              <div>
+                <label for="kind">Market</label
+                ><select id="kind">
+                  <option value="all">All providers</option>
+                  <option>P2P</option>
+                  <option>Exchange</option>
+                  <option>OTC</option>
+                </select>
+              </div>
+              <div>
+                <label for="known">Capacity</label
+                ><select id="known">
+                  <option value="all">Include unknown limits</option>
+                  <option value="confirmed">Known eligible only</option>
+                </select>
+              </div>
+            </div>
+            <div class="results-row" id="venueSummary"></div>
+            <div class="table-wrap" id="venueTable"></div>
+          </article>
+          <div class="subnotice spacious">
+            OTC quotes should be entered using executable dealer prices, their
+            validity and known size limits. Unknown fee or volume data is never
+            treated as confirmed.
+          </div>
+        </section>
+        <section id="history" class="page hidden">
+          <div class="page-head">
+            <div>
+              <div class="eyebrow">TIME SERIES</div>
+              <h1>Rate history</h1>
+              <p>
+                Track observed composite rates and their premium over the USD
+                benchmark.
+              </p>
+            </div>
+            <div class="button-row">
+              <button class="button secondary export" data-export="history">
+                ↓ Export CSV</button
+              ><button class="button primary" id="importHistory">
+                Import CSV
+              </button>
+            </div>
+          </div>
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>USDT midpoint and USD reference</h2>
+                <p>Recorded observations only · no simulated history</p>
+              </div>
+              <div class="segmented">
+                <button class="historyRange" data-range="7">7D</button
+                ><button class="historyRange" data-range="30">30D</button
+                ><button class="historyRange active" data-range="all">
+                  All
+                </button>
+              </div>
+            </div>
+            <div id="historyChart"></div>
+            <div class="legend">
+              <span><i class="dot sell"></i> USDT midpoint</span
+              ><span><i class="dot official"></i> USD benchmark</span>
+            </div>
+          </article>
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Recorded observations</h2>
+                <p>
+                  Import the provider's daily fixings or add your own composite
+                  benchmark.
+                </p>
+              </div>
+              <button class="button secondary" id="addIndex">
+                ＋ Record benchmark
+              </button>
+            </div>
+            <div id="historyTable" class="table-wrap"></div>
+          </article>
+        </section>
+        <section id="pricing" class="page hidden">
+          <div class="page-head">
+            <div>
+              <div class="eyebrow">TRANSACTION WORKSPACE</div>
+              <h1>Pricing calculator</h1>
+              <p>
+                Model net cedi proceeds, acquisition costs and indicative
+                Ghana–China cross rates.
+              </p>
+            </div>
+          </div>
+          <div class="columns">
+            <article class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>USDT / GHS conversion</h2>
+                  <p>Editable scenario inputs</p>
+                </div>
+              </div>
+              <div class="form-fields">
+                <label
+                  >Transaction<select id="calcSide">
+                    <option value="sell">Sell USDT</option>
+                    <option value="buy">Buy USDT</option>
+                  </select></label
+                ><label
+                  >USDT amount<input
+                    id="calcAmount"
+                    type="number"
+                    min="0"
+                    step="any"
+                    value="10000" /></label
+                ><label
+                  >GHS per USDT<input
+                    id="calcRate"
+                    type="number"
+                    min="0"
+                    step="any"
+                    value="12.1782"
+                /></label>
+                <div class="twocol">
+                  <label
+                    >Fee (%)<input
+                      id="calcFee"
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="any"
+                      value="0" /></label
+                  ><label
+                    >Fixed fee (GHS)<input
+                      id="calcFixed"
+                      type="number"
+                      min="0"
+                      step="any"
+                      value="0"
+                  /></label>
+                </div>
+                <label
+                  >USD benchmark (GHS)<input
+                    id="calcOfficial"
+                    type="number"
+                    min="0"
+                    step="any"
+                    value="11.97" /></label
+                ><button class="button secondary" id="useIndex">
+                  Use latest composite rates
+                </button>
+              </div>
+              <div class="calc-result" id="calcResult"></div>
+            </article>
+            <article class="panel">
+              <div class="panel-head">
+                <div>
+                  <h2>Ghana–China corridor</h2>
+                  <p>Illustrative GHS → USDT → CNY settlement</p>
+                </div>
+              </div>
+              <div class="form-fields">
+                <label
+                  >Available cedis (GHS)<input
+                    id="corrGhs"
+                    type="number"
+                    min="0"
+                    step="any"
+                    value="100000" /></label
+                ><label
+                  >Cost to buy 1 USDT (GHS)<input
+                    id="corrBuy"
+                    type="number"
+                    min="0"
+                    step="any"
+                    value="12.7546" /></label
+                ><label
+                  >Net CNY received per USDT<input
+                    id="corrCny"
+                    type="number"
+                    min="0"
+                    step="any"
+                    placeholder="Enter executable CNY quote" /></label
+                ><label
+                  >Total transfer fee (USDT)<input
+                    id="corrFee"
+                    type="number"
+                    min="0"
+                    step="any"
+                    value="0"
+                /></label>
+              </div>
+              <div class="calc-result" id="corrResult"></div>
+              <p class="footnote">
+                Provide a confirmed counterparty quote for the CNY leg. No
+                USDT/CNY market feed is connected.
+              </p>
+            </article>
+          </div>
+        </section>
+        <section id="sources" class="page hidden">
+          <div class="page-head">
+            <div>
+              <div class="eyebrow">DATA QUALITY</div>
+              <h1>Data sources</h1>
+              <p>
+                Source attribution, manual refresh tools and integration
+                readiness.
+              </p>
+            </div>
+          </div>
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Market data connections</h2>
+                <p>
+                  Open the source, verify the timestamp, then record or import
+                  its data.
+                </p>
+              </div>
+            </div>
+            <div class="source-list">
+              <div>
+                <div class="source-icon">Q</div>
+                <div>
+                  <h3>Quidax</h3>
+                  <p>
+                    Public spot ticker and displayed order-book levels for
+                    USDT/GHS. No key required.
+                  </p>
+                  <a
+                    href="https://docs.quidax.io/reference/fetch-a-market-ticker"
+                    target="_blank"
+                    rel="noopener"
+                    >Ticker API</a
+                  >
+                  ·
+                  <a
+                    href="https://docs.quidax.io/reference/fetch-depth-data-for-a-market"
+                    target="_blank"
+                    rel="noopener"
+                    >Depth API</a
+                  >
+                </div>
+                <span class="tag" id="quidaxSourceStatus">Live connection</span>
+              </div>
+              <div>
+                <div class="source-icon">M</div>
+                <div>
+                  <h3>Mansa Markets</h3>
+                  <p>
+                    Composite stablecoin FX, hourly sampling, historical fixings
+                    and liquidity coverage.
+                  </p>
+                  <a
+                    href="https://www.mansamarkets.com/stablecoins/ghana"
+                    target="_blank"
+                    rel="noopener"
+                    >Market index</a
+                  >
+                  ·
+                  <a
+                    href="https://mansaapi.com/docs"
+                    target="_blank"
+                    rel="noopener"
+                    >API documentation</a
+                  >
+                  ·
+                  <a
+                    href="https://www.mansamarkets.com/stablecoins/data/ghs.csv"
+                    target="_blank"
+                    rel="noopener"
+                    >History CSV</a
+                  >
+                </div>
+                <span id="mansaSourceStatus" class="tag amber">Checking</span>
+              </div>
+              <div>
+                <div class="source-icon">S</div>
+                <div>
+                  <h3>Monierate / StableRate</h3>
+                  <p>
+                    Monierate supplies platform quotes. The initial venue
+                    snapshot comes from StableRate.
+                  </p>
+                  <a
+                    href="https://stablerate.co/USDT-GHS"
+                    target="_blank"
+                    rel="noopener"
+                    >GHS comparison</a
+                  >
+                  ·
+                  <a
+                    href="https://docs.monierate.com/api-reference/rates/platforms"
+                    target="_blank"
+                    rel="noopener"
+                    >API access</a
+                  >
+                </div>
+                <span id="monierateSourceStatus" class="tag amber"
+                  >Checking</span
+                >
+              </div>
+              <div>
+                <div class="source-icon">₵</div>
+                <div>
+                  <h3>Bank of Ghana</h3>
+                  <p>
+                    Official daily USD/GHS benchmark. The server reads the
+                    published USD/GHS table.
+                  </p>
+                  <a
+                    href="https://www.bog.gov.gh/treasury-and-the-markets/daily-interbank-fx-rates/"
+                    target="_blank"
+                    rel="noopener"
+                    >Official interbank rates</a
+                  >
+                </div>
+                <span class="tag" id="bogSourceStatus">Automatic lookup</span>
+              </div>
+            </div>
+          </article>
+          <article class="panel">
+            <div class="panel-head">
+              <div>
+                <h2>Maintain the dataset</h2>
+                <p>
+                  Records are saved in this browser, not shared between devices.
+                </p>
+              </div>
+            </div>
+            <div class="action-grid">
+              <button class="button secondary" id="sourceAddQuote">
+                Record a venue quotation</button
+              ><button class="button secondary" id="sourceAddIndex">
+                Record a benchmark</button
+              ><button class="button secondary" id="sourceImport">
+                Import daily history CSV</button
+              ><button class="button secondary export" data-export="all">
+                Export workspace JSON</button
+              ><button class="button secondary" id="importWorkspace">
+                Import workspace JSON
+              </button>
+            </div>
+            <div class="subnotice spacious">
+              Public Quidax and Bank of Ghana data refresh automatically while
+              the dashboard is open. Additional market-data feeds require
+              licensed access and secure server-side credentials. No keys are
+              stored in this webpage.
+            </div>
+          </article>
+          <article class="panel">
+            <h2>Methodology</h2>
+            <p class="bodycopy">
+              Market midpoint = (customer buy rate + customer sell rate) / 2.
+              Premium = (midpoint / official USD rate − 1) × 100. Spread = buy −
+              sell; percent spread uses the midpoint as denominator. The
+              composite benchmark is distinct from individual venue quotes. The
+              liquidity figure is sampled advertised depth, not guaranteed
+              availability. Effective rates include only explicitly entered
+              fees; quotes are not executable unless verified.
+            </p>
+            <p class="bodycopy">
+              Source information: Mansa Markets Stablecoin Premium Index,
+              StableRate's USDT/GHS comparison, and Bank of Ghana daily
+              interbank data. Before using provider data commercially, confirm
+              your licence and applicable regulatory requirements.
+            </p>
+          </article>
+        </section>
+        <footer>
+          Ghana Stablecoin Monitor
+          <span>Market intelligence · Not an exchange or execution venue</span>
+        </footer>
+      </div>
+    </main>
+    <dialog id="mansaDialog" aria-labelledby="mansaTitle">
+      <form id="mansaForm" method="dialog" autocomplete="off">
+        <div class="dialog-head"><h2 id="mansaTitle">Connect Mansa</h2></div>
+        <div class="form-fields">
+          <label
+            >Mansa API key<input
+              id="mansaKey"
+              type="password"
+              required
+              maxlength="2048"
+              autocomplete="off"
+              spellcheck="false"
+              autocapitalize="none"
+              placeholder="Paste your key"
+              autofocus
+          /></label>
+          <label class="remember-key"
+            ><input type="checkbox" id="mansaRemember" /> Remember on this
+            computer</label
+          >
+          <p class="footnote" id="mansaHint"></p>
+          <p class="footnote">
+            Checking a new key uses one of 30 daily attempts. A failed check
+            leaves the previous connection unchanged.
+          </p>
+          <div id="mansaError" role="alert"></div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="button secondary" id="cancelMansa">
+            Cancel
+          </button>
+          <button type="submit" class="button primary" id="saveMansa">
+            Check and connect
+          </button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="monierateDialog" aria-labelledby="monierateTitle">
+      <form id="monierateForm" method="dialog" autocomplete="off">
+        <div class="dialog-head">
+          <h2 id="monierateTitle">Connect Monierate</h2>
+        </div>
+        <div class="form-fields">
+          <label
+            >Monierate API key<input
+              id="monierateKey"
+              type="password"
+              required
+              maxlength="2048"
+              autocomplete="off"
+              spellcheck="false"
+              autocapitalize="none"
+              placeholder="Paste your key"
+              autofocus
+          /></label>
+          <label class="remember-key"
+            ><input type="checkbox" id="monierateRemember" /> Remember on this
+            computer</label
+          >
+          <p class="footnote" id="monierateHint"></p>
+          <p class="footnote">
+            The check requests USDT/GHS platform quotes from Monierate. A failed
+            check leaves the previous connection unchanged.
+          </p>
+          <div id="monierateError" role="alert"></div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="button secondary" id="cancelMonierate">
+            Cancel
+          </button>
+          <button type="submit" class="button primary" id="saveMonierate">
+            Check and connect
+          </button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="modal">
+      <form id="modalForm">
+        <div class="dialog-head">
+          <h2 id="modalTitle"></h2>
+          <button
+            class="close"
+            type="button"
+            aria-label="Close"
+            id="closeModal"
+          >
+            ×
+          </button>
+        </div>
+        <div id="modalFields" class="form-fields"></div>
+        <div id="formError" role="alert"></div>
+        <div class="dialog-actions">
+          <button type="button" class="button secondary" id="cancelModal">
+            Cancel</button
+          ><button type="submit" class="button primary">Save record</button>
+        </div>
+      </form>
+    </dialog>
+    <input
+      type="file"
+      id="fileInput"
+      hidden
+      accept=".csv,.json,text/csv,application/json"
+    />
+    <div id="toast" role="status"></div>
+    <script src="app.js"></script>
+    <script src="live.js"></script>
+  </body>
+</html>
