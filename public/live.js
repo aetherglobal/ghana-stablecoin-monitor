@@ -29,79 +29,18 @@ function expireQuotes(){
  lastMonierateCheck=now;
 }
 function ready(source){return source?.status==='current'&&source.data}
-// A manually observed FX reference is independent of the live API and workspace exports.
-const bbKey='ghana-monitor.bloomberg.usdghs.v1';
-const bbLifetime=5*60_000;
-const bbDialog=el('bbDialog');
-function validBloomberg(q){
- return Number.isFinite(q?.rate)&&q.rate>=0.0001&&Number.isFinite(q.time)&&q.time>0&&q.time<=Date.now();
-}
-function readBloomberg(){
- try{
-  const q=JSON.parse(localStorage.getItem(bbKey));
-  return validBloomberg(q)?q:null;
- }catch{return null}
-}
-let bloomberg=readBloomberg();
 function premiumVs(source,rate){
  const mid=ready(source)?.mid;
  return Number.isFinite(mid)&&mid>0&&Number.isFinite(rate)&&rate>0
    ?percent((mid/rate-1)*100):'—';
 }
 function renderBenchmarks(){
- const q=bloomberg;
- const stale=!!q&&(!validBloomberg(q)||Date.now()-q.time>=bbLifetime);
- const {quidax,mansa,bog}=latestData?.sources??{};
- const spot=stale?null:q?.rate;
+ const {mansa,bog}=latestData?.sources??{};
  const official=ready(bog)?.mid;
- set('bbRate',cash(q?.rate));
- set('bbTime',q?(stale?'Stale · ':'')+when(q.time):'No quote recorded');
- el('bbTime').classList.toggle('stale',stale);
- set('bbPremium',premiumVs(quidax,spot));
  set('mansaPremium',premiumVs(mansa,mansa?.data?.official));
  set('mansaBogPremium',premiumVs(mansa,official));
- set('mansaBbPremium',premiumVs(mansa,spot));
- set('mansaBogRate',official?cash(official)+' / USD':bog?.status==='stale'?'Stale reference':'Reference unavailable');
- set('mansaBbRate',spot?cash(spot)+' / USD · Manual':stale?'Stale quote':'Enter a spot quote above');
- set('bbOpen',q?'Update quote':'Enter quote');
+ set('mansaBogRate',cash(official));
 }
-el('bbOpen').onclick=()=>{
- set('bbError','');
- el('bbInput').value=bloomberg?.rate??'';
- el('bbDate').value=bloomberg?new Date(bloomberg.time).toISOString().slice(0,16):'';
- el('bbClear').hidden=!bloomberg;
- bbDialog.showModal();
-};
-function storeBloomberg(q){
- try{
-  if(q)localStorage.setItem(bbKey,JSON.stringify(q));
-  else localStorage.removeItem(bbKey);
- }catch{
-  set('bbError','Unable to update this quote. Check browser storage permissions.');
-  return;
- }
- bloomberg=q;
- expireQuotes();
- renderBenchmarks();
- bbDialog.close();
-}
-el('bbForm').onsubmit=event=>{
- event.preventDefault();
- const q={rate:el('bbInput').valueAsNumber,time:Date.parse(el('bbDate').value+'Z')};
- if(!validBloomberg(q)){
-  set('bbError','Enter a positive rate and a GMT quote time no later than now.');
-  return;
- }
- storeBloomberg(q);
-};
-el('bbCancel').onclick=()=>bbDialog.close();
-el('bbClear').onclick=()=>storeBloomberg(null);
-window.addEventListener('storage',event=>{
- if(event.key===bbKey||event.key===null){
-  bloomberg=readBloomberg();
-  renderBenchmarks();
- }
-});
 function depth(){const source=latestData?.sources?.book,book=source?.data;tag('bookStatus',source?.status);set('depthTime',book?'Quidax · '+(book.time?when(book.time):'Retrieved '+when(book.retrievedAt)):'Quidax · displayed levels only');const usable=source?.status==='current'||source?.status==='retrieved';
  if(!book||!usable){set('bidDepth','—');set('askDepth','—');set('depthResult',book?'Displayed order-book observation is stale or timestamp-unverified. Refresh before estimating a fill.':'Order book unavailable. No depth is assumed.');return}
  const sum=x=>x.reduce((n,v)=>n+v[1],0);set('bidDepth',fmt(sum(book.bids),2));set('askDepth',fmt(sum(book.asks),2));
@@ -178,11 +117,7 @@ el('recordMansa').onclick=()=>{
 };
 el('autoRefresh').onchange=()=>{active=el('autoRefresh').checked;if(active)refresh()};
 document.addEventListener('visibilitychange',()=>{expireQuotes();if(!document.hidden&&active)refresh()});
-setInterval(()=>{
- expireQuotes();
- if(bloomberg && Date.now()>=bloomberg.time+bbLifetime && !el('bbTime').classList.contains('stale'))renderBenchmarks();
-},1000);
-renderBenchmarks();
+setInterval(expireQuotes,1000);
 setInterval(()=>{if(active&&!document.hidden)refresh()},60000);
 refresh();
 })();
