@@ -9,8 +9,21 @@ const set=(id,value)=>el(id).textContent=value;
 const statusText={current:'Current',retrieved:'Retrieved just now',stale:'Stale',unavailable:'Unavailable','not-configured':'Not configured','timestamp-unverified':'Timestamp unverified'};
 let latestData=null, busy=false, active=true, lastFetch=null;
 function tag(id,state){let x=el(id);x.textContent=statusText[state]||'Connecting';x.className='tag '+(state==='current'||state==='retrieved'?'good':'amber')}
+// Age against the server clock even when automatic polling is paused.
+function expireQuotes(){
+ if(!latestData)return;
+ const now=Date.parse(latestData.generatedAt)+Math.max(0,Date.now()-lastFetch);
+ let changed=false;
+ for(const source of Object.values(latestData.sources)){
+   if(['current','retrieved'].includes(source.status)&&Date.parse(source.expiresAt)<=now){
+     source.status='stale';
+     changed=true;
+   }
+ }
+ if(changed)render();
+}
 function ready(source){return source?.status==='current'&&source.data}
-function depth(){const source=latestData?.sources?.book,book=source?.data;tag('bookStatus',source?.status);const usable=source?.status==='current'||source?.status==='retrieved';
+function depth(){const source=latestData?.sources?.book,book=source?.data;tag('bookStatus',source?.status);set('depthTime',book?'Quidax · '+(book.time?when(book.time):'Retrieved '+when(book.retrievedAt)):'Quidax · displayed levels only');const usable=source?.status==='current'||source?.status==='retrieved';
  if(!book||!usable){set('bidDepth','—');set('askDepth','—');set('depthResult',book?'Displayed order-book observation is stale or timestamp-unverified. Refresh before estimating a fill.':'Order book unavailable. No depth is assumed.');return}
  const sum=x=>x.reduce((n,v)=>n+v[1],0);set('bidDepth',fmt(sum(book.bids),2));set('askDepth',fmt(sum(book.asks),2));
  const amount=Number(el('depthAmount').value),side=el('depthSide').value;
@@ -52,18 +65,20 @@ async function refresh(){
 el('refreshLive').onclick=refresh;
 el('depthSide').onchange=depth;el('depthAmount').oninput=depth;
 el('useLiveCalc').onclick=()=>{
- const t=latestData?.sources?.quidax?.data,b=latestData?.sources?.bog?.data;if(!t)return;
+ const t=latestData?.sources?.quidax?.data,b=latestData?.sources?.bog?.data;expireQuotes();if(!ready(latestData?.sources?.quidax))return;
  const side=el('calcSide').value,rate=t[side];if(!Number.isFinite(rate)){toast('No live quote for that side.');return}
  el('calcRate').value=rate;if(ready(latestData.sources.bog))el('calcOfficial').value=b.mid;go('pricing');calculate();
 };
 // Existing manual capture is explicitly separate from live venue observations.
 el('recordMansa').onclick=()=>{
+ expireQuotes();
  const x=latestData?.sources?.mansa?.data;if(!x||!ready(latestData.sources.mansa))return;
  if(state.history.some(r=>r.time===x.time&&r.source===x.source)){toast('This observation is already recorded.');return}
  state.history.push({time:x.time,buy:x.buy,sell:x.sell,mid:x.mid,official:x.official,offers:x.offers,depth:x.depth,venues:null,source:x.source,url:x.url});save();
 };
 el('autoRefresh').onchange=()=>{active=el('autoRefresh').checked;if(active)refresh()};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active)refresh()});
+document.addEventListener('visibilitychange',()=>{expireQuotes();if(!document.hidden&&active)refresh()});
+setInterval(expireQuotes,1000);
 setInterval(()=>{if(active&&!document.hidden)refresh()},60000);
 refresh();
 })();

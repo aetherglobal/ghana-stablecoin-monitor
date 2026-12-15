@@ -1,17 +1,18 @@
 export const SOURCES = Object.freeze({
   quidax: 'https://openapi.quidax.io/exchange-open-api/api/v1/markets/tickers/usdtghs',
-  book: 'https://openapi.quidax.io/exchange-open-api/api/v1/markets/usdtghs/order_book?ask_limit=20&bids_limit=20',
+  book: 'https://openapi.quidax.io/exchange-open-api/api/v1/markets/usdtghs/depth?limit=20',
   bog: 'https://www.bog.gov.gh/treasury-and-the-markets/daily-interbank-fx-rates/',
   mansa: 'https://mansaapi.com/api/v1/stablecoins/rates/GHS'
 });
 export const DOCUMENTATION = Object.freeze({
   quidax:'https://docs.quidax.io/reference/fetch-a-market-ticker',
-  book:'https://docs.quidax.io/reference/fetch-order-book-items-for-a-market',
+  book:'https://docs.quidax.io/reference/fetch-depth-data-for-a-market',
   bog:SOURCES.bog,
   mansa:'https://www.mansamarkets.com/stablecoins/methodology'
 });
-const positive = x => x!==null && x!==undefined && x!=='' && Number.isFinite(Number(x)) && Number(x)>0 ? Number(x) : null;
-const nonnegative = x => x!==null && x!==undefined && x!=='' && Number.isFinite(Number(x)) && Number(x)>=0 ? Number(x) : null;
+const numeric = x => typeof x==='number'||(typeof x==='string'&&x.trim()!=='');
+const positive = x => numeric(x) && Number.isFinite(Number(x)) && Number(x)>0 ? Number(x) : null;
+const nonnegative = x => numeric(x) && Number.isFinite(Number(x)) && Number(x)>=0 ? Number(x) : null;
 export function toIso(x) {
   if(x===null||x===undefined||x==='')return null;
   if(typeof x==='number'|| /^\d{10,13}$/.test(String(x))) {
@@ -30,8 +31,10 @@ function standard({buy,sell,mid,last}) {
   return {buy,sell,mid:mid??(buy!==null&&sell!==null?(buy+sell)/2:null),last,spread:buy!==null&&sell!==null?buy-sell:null};
 }
 export function parseTicker(j, retrievedAt) {
-  const x=j?.data, t=x?.ticker;
-  if(j?.status!=='success'||!t||String(x.market).toLowerCase()!=='usdtghs') throw Error('unexpected Quidax response or wrong market');
+  const keyed=j?.data?.usdtghs;
+  const x=keyed??j?.data, t=x?.ticker;
+  const market=x?.market??(keyed?'usdtghs':null);
+  if(j?.status!=='success'||!t||String(market).toLowerCase()!=='usdtghs') throw Error('unexpected Quidax response or wrong market');
   // Quidax buy = market-maker bid (customer sells); sell = ask (customer buys).
   const q=standard({buy:t.sell,sell:t.buy,last:t.last});
   if(q.mid===null&&q.last===null&&q.buy===null&&q.sell===null) throw Error('no valid price in Quidax ticker');
@@ -40,7 +43,7 @@ export function parseTicker(j, retrievedAt) {
 function levels(input,isBid) {
   if(!Array.isArray(input))return [];
   // Only explicit price and base volume fields, or documented tuple [price, volume].
-  return input.map(x=>Array.isArray(x)?[positive(x[0]),positive(x[1])]:[positive(x?.price),positive(x?.volume??x?.amount)])
+  return input.filter(x=>!x?.state||['WAIT','OPEN'].includes(x.state)).map(x=>Array.isArray(x)?[positive(x[0]),positive(x[1])]:[positive(x?.price),positive(x?.volume??x?.amount)])
     .filter(x=>x[0]!==null&&x[1]!==null)
     .sort((a,b)=>isBid?b[0]-a[0]:a[0]-b[0]).slice(0,20);
 }
@@ -51,7 +54,9 @@ export function parseOrderBook(j,retrievedAt) {
   const asks=levels(x.asks,false),bids=levels(x.bids,true);
   if(!asks.length&&!bids.length)throw Error('no valid order-book levels');
   if(asks.length&&bids.length&&asks[0][0]<bids[0][0]) throw Error('crossed order book');
-  return {asks,bids,retrievedAt,time:validatedTime(x.at??j.at,retrievedAt),source:'Quidax order book',url:DOCUMENTATION.book};
+  const timestamp=x.timestamp??x.at??j.at;
+  const time=validatedTime(timestamp,retrievedAt);
+  return {asks,bids,retrievedAt,time,timestampInvalid:timestamp!=null&&!time,source:'Quidax aggregated depth',url:DOCUMENTATION.book};
 }
 const strip=x=>x.replace(/<[^>]*>/g,' ').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/\s+/g,' ').trim();
 export function parseBog(html,retrievedAt) {
@@ -62,7 +67,7 @@ export function parseBog(html,retrievedAt) {
     if(i<2||cols.length<i+4||!/US Dollar|United States Dollar/i.test(cols[i-1])) continue;
     const dateText=cols[i-2]; const dt=toIso(dateText+' UTC');
     const buy=positive(cols[i+1].replace(/,/g,'')),sell=positive(cols[i+2].replace(/,/g,'')),mid=positive(cols[i+3].replace(/,/g,''));
-    if(!dt||Date.parse(dt)>Date.parse(retrievedAt)+86400000||mid===null||buy===null||sell===null||buy>sell||mid<buy||mid>sell)continue;
+    if(!dt||Date.parse(dt)>Date.parse(retrievedAt)||mid===null||buy===null||sell===null||buy>sell||mid<buy||mid>sell)continue;
     found.push({date:dt.slice(0,10),mid,buy,sell,source:'Bank of Ghana daily interbank reference',url:SOURCES.bog,retrievedAt});
   }
   if(!found.length)throw Error('USD/GHS reference row not found or invalid');
@@ -90,15 +95,19 @@ export const POLICY = Object.freeze({quidax:{ttl:60_000,maxAge:5*60_000},book:{t
 function freshness(k,data,now){
   if(!data)return 'unavailable';
   const ref=k==='bog'?data.date+'T00:00:00Z':data.time;
+  if(data.timestampInvalid)return 'timestamp-unverified';
   if(!ref)return k==='book'&&Date.parse(data.retrievedAt)>=now-POLICY[k].maxAge?'retrieved':'timestamp-unverified';
-  return now-Date.parse(ref)>POLICY[k].maxAge?'stale':'current';
+  return now-Date.parse(ref)>=POLICY[k].maxAge?'stale':'current';
 }
 function classify(k,entry,now) {
   if(!entry)return {status:'unavailable',data:null};
   let status=freshness(k,entry.data,now);
   if(entry.error&&entry.data)status='stale';
   if(entry.error&&!entry.data)status='unavailable';
-  return {status,data:entry.data??null,checkedAt:entry.checkedAt?new Date(entry.checkedAt).toISOString():null,error:entry.error??null};
+  const ref=k==='bog'?entry.data?.date:entry.data?.time??entry.data?.retrievedAt;
+  const expiresAt=['current','retrieved'].includes(status)
+    ?new Date(Date.parse(ref)+POLICY[k].maxAge).toISOString():null;
+  return {status,expiresAt,data:entry.data??null,checkedAt:entry.checkedAt?new Date(entry.checkedAt).toISOString():null,error:entry.error??null};
 }
 export function createMarketService({fetcher=fetch,clock=Date.now,cache=null}={}){
   const memory=new Map(), inflight=new Map();
@@ -124,7 +133,11 @@ export function createMarketService({fetcher=fetch,clock=Date.now,cache=null}={}
       }catch(e){
         // No arbitrary upstream body or token in logs/client response.
         const message=String(e?.message||''); const status=message.match(/^upstream HTTP (\d{3})$/);
-        const safe=status?message:message==='upstream response too large'?message:'upstream request or data validation failed';
+        const safe=status||message==='upstream response too large'?message:
+          e?.name==='TimeoutError'?'upstream timeout':
+          ['ECONNREFUSED','ENOTFOUND','EAI_AGAIN','ENETUNREACH','UND_ERR_CONNECT_TIMEOUT'].includes(e?.cause?.code)?'upstream connection failed':
+          /^(CERT_|ERR_TLS_|UNABLE_TO_VERIFY|SELF_SIGNED)/.test(e?.cause?.code)?'upstream TLS verification failed':
+          'upstream request or data validation failed';
         console.warn('[market]',k,safe);
         next={data:entry?.data??null,checkedAt:clock(),error:safe};
       }

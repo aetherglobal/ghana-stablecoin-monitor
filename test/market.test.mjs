@@ -14,3 +14,66 @@ test('order book sorts best levels first and computes full and partial VWAP',()=
 test('Mansa normalizes documented response and rejects no-consensus/conflicting data',()=>{let x=parseMansa(mansa,now);assert.equal(x.sell,12.4);assert.equal(x.buy,12.6);assert.equal(x.mid,12.5);assert.equal(x.depth,100000);assert.throws(()=>parseMansa({...mansa,confidence:'no_consensus'},now));assert.throws(()=>parseMansa({...mansa,mid:13},now))});
 test('market service caches, retains stale previous observation on failure and protects secrets',async()=>{let t=ts,calls=[],fail=false;const f=async(url,opts)=>{calls.push({url,opts});if(fail&&url===SOURCES.quidax)return new Response('',{status:503});const data=url===SOURCES.quidax?ticker:url===SOURCES.book?book:url===SOURCES.mansa?mansa:bog;return new Response(typeof data==='string'?data:JSON.stringify(data),{status:200})};const service=createMarketService({fetcher:f,clock:()=>t});let s=await service({});assert.equal(s.sources.quidax.status,'current');assert.equal(s.sources.mansa.status,'not-configured');assert.equal(calls.length,3);await service({});assert.equal(calls.length,3);s=await service({MANSA_ENABLED:'true',MANSA_API_KEY:'test_secret'});assert.equal(calls.length,4);assert.equal(calls.at(-1).opts.headers.authorization,'Bearer test_secret');assert.ok(!JSON.stringify(s).includes('test_secret'));t+=61000;fail=true;s=await service({MANSA_ENABLED:'true',MANSA_API_KEY:'test_secret'});assert.equal(s.sources.quidax.status,'stale');assert.equal(s.sources.quidax.data.mid,12.45);assert.equal(s.sources.quidax.error,'upstream HTTP 503');assert.equal(s.sources.bog.status,'current');});
 test('initial failure is unavailable and never fabricates exchange rate',async()=>{let service=createMarketService({fetcher:async()=>new Response('',{status:403}),clock:()=>ts});let s=await service({});assert.equal(s.sources.quidax.status,'unavailable');assert.equal(s.sources.quidax.data,null);assert.equal(s.sources.bog.data,null);assert.equal(s.sources.mansa.status,'not-configured')});
+
+test('public keyed ticker agrees with the direction and timestamp of aggregated depth',()=>{
+  const row={at:ts,ticker:{buy:12.36,sell:12.55}};
+  const quote=parseTicker({status:'success',data:{usdtghs:row}},now);
+  const depth=parseOrderBook({status:'success',data:{
+    timestamp:ts,asks:[[12.55,27.97]],bids:[[12.36,27.8]]
+  }},now);
+  assert.equal(quote.sell,depth.bids[0][0]);
+  assert.equal(quote.buy,depth.asks[0][0]);
+  assert.equal(depth.time,new Date(ts).toISOString());
+  assert.equal(quote.time,depth.time);
+  assert.throws(()=>parseTicker({status:'success',data:{usdtngn:row}},now));
+  assert.throws(()=>parseTicker({status:'success',data:{usdtghs:{...row,market:'usdtngn'}}},now));
+});
+
+test('invalid depth timestamps cannot silently become retrieved quotes',async()=>{
+  for(const [timestamp,expected] of [[ts-301000,'stale'],[ts+180000,'timestamp-unverified'],[undefined,'retrieved']]){
+    const service=createMarketService({clock:()=>ts,fetcher:async url=>{
+      if(url===SOURCES.book)return Response.json({...book,data:{...book.data,timestamp}});
+      return new Response('',{status:403});
+    }});
+    assert.equal((await service()).sources.book.status,expected);
+  }
+});
+
+test('BoG never uses a future publication date',()=>{
+  assert.throws(()=>parseBog(bog.replace('15 Dec','16 Dec'),now));
+});
+
+test('malformed prices and closed orders are not liquidity',()=>{
+  assert.throws(()=>parseOrderBook({status:'success',data:{bids:[],asks:[
+    {price:1,volume:13,state:'FILLED'},[true,1],[1,[2]]
+  ]}},now));
+});
+
+test('expiry follows source time and a 403 preserves only stale data until recovery',async()=>{
+  let t=ts,blocked=false;
+  const service=createMarketService({clock:()=>t,fetcher:async url=>{
+    if(blocked||url!==SOURCES.quidax)return new Response('private error',{status:403});
+    return Response.json({status:'success',data:{usdtghs:{ticker:ticker.data.ticker,at:t-10000}}});
+  }});
+  let q=(await service()).sources.quidax;
+  assert.equal(Date.parse(q.expiresAt),ts+290000);
+  blocked=true;
+  t+=61000;
+  q=(await service()).sources.quidax;
+  assert.equal(q.status,'stale');
+  assert.equal(q.expiresAt,null);
+  assert.equal(q.error,'upstream HTTP 403');
+  assert.equal(q.data.mid,12.45);
+  blocked=false;
+  t+=61000;
+  assert.equal((await service()).sources.quidax.status,'current');
+});
+
+test('network diagnostics never expose credentials or proxy URLs',async()=>{
+  const service=createMarketService({fetcher:async()=>{
+    throw new TypeError('private proxy details',{cause:{code:'ECONNREFUSED'}});
+  }});
+  const response=await service();
+  assert.equal(response.sources.bog.error,'upstream connection failed');
+  assert.ok(!JSON.stringify(response).includes('private proxy details'));
+});

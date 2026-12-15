@@ -8,7 +8,11 @@
     "dev": "node --env-file-if-exists=.env src/server.mjs",
     "start": "node --env-file-if-exists=.env src/server.mjs",
     "build": "node scripts/build.mjs",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "start:proxy": "node --use-env-proxy --env-file-if-exists=.env src/server.mjs",
+    "verify:live": "node scripts/verify-live.mjs"
   },
-  "engines": {"node": ">=22"}
+  "engines": {
+    "node": ">=22"
+  }
 }

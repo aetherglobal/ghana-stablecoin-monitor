@@ -13,6 +13,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm test
-      - run: node --check public/app.js && node --check public/live.js
+      - run: for file in public/*.js src/*.mjs scripts/*.mjs test/*.mjs; do node --check "$file" || exit 1; done
       - run: npm run build
       - run: node --check dist/server/index.js
+      - run: node scripts/check-worker.mjs

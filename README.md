@@ -88,7 +88,7 @@ Status values: `current`, `retrieved` (book without upstream observation timesta
 ## Sources and methodology
 
 - [Quidax ticker documentation](https://docs.quidax.io/reference/fetch-a-market-ticker)
-- [Quidax order-book documentation](https://docs.quidax.io/reference/fetch-order-book-items-for-a-market)
+- [Quidax aggregated depth documentation](https://docs.quidax.io/reference/fetch-depth-data-for-a-market)
 - [Bank of Ghana interbank rates](https://www.bog.gov.gh/treasury-and-the-markets/daily-interbank-fx-rates/)
 - [Mansa methodology and attribution](https://www.mansamarkets.com/stablecoins/methodology) · [API documentation](https://mansaapi.com/stablecoin-fx-api)
 - [StableRate historical venue snapshot](https://stablerate.co/USDT-GHS)
@@ -107,3 +107,56 @@ Customer buy rate = exchange ask; customer sell rate = exchange bid. Midpoint = 
 The application and Worker build passed all eight deterministic adapter tests. The managed private Site was successfully published, and its real production `/api/market` returned the expected version-2 response. However, Quidax's public ticker and order book and Bank of Ghana requests returned HTTP 403 from that hosting environment. The app reported all three sources unavailable; it did not manufacture a price. No Mansa credential was supplied, so the composite feed correctly reported not configured.
 
 This does not establish that the providers are universally unavailable. Before calling a self-hosted installation live, run it on the intended deployment network, request `/api/market` and verify the source statuses and actual timestamps. If that network also denies the public endpoints, obtain approved provider access or an alternative licensed source. Never disable TLS verification or bypass upstream access controls.
+
+## Connectivity update and deployment runbook
+
+### Verified in a cloud workspace on 15 December 2026
+
+The Node 22.24 service and the locally executed Worker bundle both returned the following observations over verified HTTPS. This is a dated verification record. The managed production Site was not redeployed or verified in this run.
+
+| Source | Observation in UTC | Result |
+|---|---|---|
+| Quidax USDT/GHS ticker | 20:11:40 | Bid 12.36, ask 12.55, midpoint 12.455 GHS |
+| Quidax aggregated depth | 20:11:41 | Best bid 12.36 and best ask 12.55 GHS |
+| Bank of Ghana USD/GHS | 15 December reference date | Mid 11.9000 GHS |
+| Mansa | None | Disabled pending licensed access |
+
+The indicated midpoint premium was +4.66%. The browser displayed both sides and the reference, calculated a partial fill for 10,000 USDT and a full fill for 1 USDT, then withheld the premium and disabled live pricing after a simulated five-minute expiry with polling paused. A separate browser test saved a manual quote, reloaded the page and verified the JSON export contained the new quote with unchanged composite history.
+
+### Provider contracts
+
+- [Ticker](https://openapi.quidax.io/exchange-open-api/api/v1/markets/tickers/usdtghs) returns a market-keyed object at `data.usdtghs`. The adapter also accepts the earlier explicit market format. It reads `at` from that record. Quidax buy orders are bids and sell orders are asks.
+- The [order items endpoint](https://openapi.quidax.io/exchange-open-api/api/v1/markets/usdtghs/order_book?ask_limit=20&bids_limit=20) returned HTTP 200 with 20 historical filled orders per side, all with zero remaining volume. The service now uses [aggregated market depth](https://openapi.quidax.io/exchange-open-api/api/v1/markets/usdtghs/depth?limit=20). Each pair contains price in GHS and volume in USDT. The source clock is `data.timestamp`. A missing timestamp allows a retrieval-only estimate, while an invalid supplied timestamp prevents a fill. No order history is used to infer liquidity.
+- BoG supplies a publication date, evaluated from midnight UTC. The adapter selects the newest valid USDGHS row, rejects future dates and requires the midpoint to fall within the published range. It does not infer an intraday publication time.
+- The API provides `expiresAt` for usable observations. The UI ages them even with polling disabled. A failed refresh marks retained values stale. Licensed Mansa data stays out of the shared Worker cache. Neither cache is a historical archive.
+
+### Release checks
+
+Run from the source root with a current Node 22 LTS patch or Node 24 LTS. There is no dependency installation step.
+
+```sh
+npm test
+for file in public/*.js src/*.mjs scripts/*.mjs test/*.mjs; do node --check "$file" || exit 1; done
+npm run build
+node --check dist/server/index.js
+node scripts/check-worker.mjs
+```
+
+The Worker smoke test deliberately simulates HTTP 403 without calling providers. It checks assets, health, method restrictions, the API schema and the absence of fabricated quotes. Live verification runs separately so a provider outage cannot be mistaken for a code regression.
+
+### Private Aether deployment
+
+1. Deploy the tested commit as a Node service or use the included Dockerfile. Set the internal port with `PORT`. Use an authenticated HTTPS ingress and restrict the origin to that ingress. Only set `TRUST_REVERSE_PROXY=true` behind such an ingress. Otherwise set both Basic credentials through the runtime secret store. The Worker requires an external access gate. Confirm unauthenticated clients cannot read either the UI or API before enabling licensed data.
+2. For direct HTTPS egress use `npm start`. On networks that require an approved outbound proxy, inject `HTTPS_PROXY` and `NO_PROXY=localhost,127.0.0.1,::1` at process startup and use `npm run start:proxy` (tested on Node 22.24). For the container set `NODE_USE_ENV_PROXY=1` in the runtime environment. Use a trusted CA bundle via `NODE_EXTRA_CA_CERTS` only if supplied by the network operator. Do not log credentials. Ingress trust and outbound proxy configuration are independent. Workers use the host's fetch networking.
+3. Check `/api/health` and then run `npm run verify:live` beside the running loopback service with matching PORT. For an authenticated deployment, pipe the JSON from an authorized GET of `/api/market` to `node scripts/verify-live.mjs --stdin`. Keep authentication in the approved client or secret store. The check prints source times, compares both best levels and rejects missing, stale or inconsistent quotes. A moving market can change between requests. Repeat after the 60-second cache expires if levels differ.
+4. Verify the dashboard in a browser, including a manual quote, export and refresh. Verify Mansa remains disabled until licensed. Record the deployed commit, UTC check time and source times. On regression restore the previous private release and recheck ingress and health. Export recorded entries before changing the browser origin.
+
+### Troubleshooting
+
+- If curl succeeds and Node reports a connection failure, compare the approved proxy and CA settings in the actual service process. This workspace required Node environment proxy support. A connection refusal occurs before an HTTP response.
+- For HTTP 403 check provider entitlements and hosting restrictions with the provider. Proxy support does not grant permission to restricted hosts. For HTTP 429 respect provider limits. Do not bypass blocks, disable certificate validation or rotate identities.
+- For HTTP 200 with unavailable data compare the documented schema, market key, source time and positive remaining depth. Check the service clock against UTC. For BoG inspect the published table and allow for holidays. Errors are cached for the source polling interval. A healthy process alone does not establish current data.
+
+### Proposed follow-up
+
+Evaluate Monierate under a licence that explicitly covers venue identities, USDT/GHS bid and ask conventions, source timestamps, redistribution, rate limits and historical retention. Validate it as a separate series before considering any composite. For durable history use a scheduled authenticated collector and PostgreSQL with a unique key on provider, venue, instrument, observation type and source time. Store retrieval time, quality, units and provenance separately. Keep manual entries in a distinct access-controlled table. Agree retention with licensors and test backup restoration before rollout. Neither integration is included here.
