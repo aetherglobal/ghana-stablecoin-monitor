@@ -21,6 +21,14 @@ The Multi-venue composite panel compares the Mansa USDT/GHS midpoint with both t
 
 If Mansa is unavailable or stale, both premiums are hidden. A missing or stale Bank of Ghana rate hides only its own comparison. Quidax availability does not affect Mansa. Recorded composite history continues to use the Mansa-supplied reference.
 
+## Connect Mansa from the localhost dashboard
+
+Run `npm start` without a Mansa key in the environment or .env. Open http://127.0.0.1:3000 and choose **Connect Mansa** in **Multi-venue composite**. Paste the raw key in the masked field and select **Check and connect**. To keep using Monierate, launch with `npm run local:monierate`, press Enter at the Mansa prompt and enter the Monierate key in the terminal.
+
+The Node server validates each new key with one normal, budgeted Mansa request. A valid observation seeds the hourly cache. Check the displayed freshness before using it. **Replace Mansa key** preserves the current connection if verification fails. **Disconnect** drops the active server connection. Reload other tabs to clear previously displayed data. Saved observations and the daily attempt counter remain.
+
+Use this only on a trusted, single-user computer. The connection is shared across browsers and tabs using that local server. Closing a tab leaves it connected. Stop the server with Ctrl+C to end the session. The app does not persist the key in files, exports or browser storage. Decline browser password-saving prompts and avoid sharing network traces. The server receives the key via a same-origin JSON POST to `/api/local/mansa` over loopback and sends it to Mansa via HTTPS. This route is disabled with a startup key, trusted proxy mode, non-loopback binding or a Worker deployment. Never expose the local server via a tunnel or proxy.
+
 ## Local session with a hidden Mansa prompt
 
 Install Node.js 22 or newer. From the extracted repository folder, run the following in an interactive terminal on your computer.

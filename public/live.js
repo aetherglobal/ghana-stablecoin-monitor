@@ -91,7 +91,12 @@ function render(){
  depth();
  renderBenchmarks();
  tag('mansaStatus',m?.status);set('mansaMid',cash(m?.data?.mid));
- set('mansaDetail',m?.data?'Observation '+when(m.data.time)+' · '+statusText[m.status]+' · '+fmt(m.data.offers,0)+' sampled offers · '+(Number.isFinite(m.data.depth)?'US$'+fmt(m.data.depth,0):'unreported')+' sampled depth. Source: Mansa Markets.':m?.status==='not-configured'?'Enable the licensed Mansa data API via server-side configuration (MANSA_ENABLED and MANSA_API_KEY).':'Composite feed unavailable; no synthetic benchmark is generated.');
+ const local=latestData.localMansa===true;
+ const linked=m?.status!=='not-configured';
+ el('mansaControls').hidden=!local;
+ el('disconnectMansa').hidden=!linked;
+ set('connectMansa',linked?'Replace Mansa key':'Connect Mansa');
+ set('mansaDetail',local&&!linked?'Connect your Mansa account to see the composite and premiums.':m?.data?'Observation '+when(m.data.time)+' · '+statusText[m.status]+' · '+fmt(m.data.offers,0)+' sampled offers · '+(Number.isFinite(m.data.depth)?'US$'+fmt(m.data.depth,0):'unreported')+' sampled depth. Source: Mansa Markets.':m?.status==='not-configured'?'Enable the licensed Mansa data API via server-side configuration (MANSA_ENABLED and MANSA_API_KEY).':'Composite feed unavailable; no synthetic benchmark is generated.');
  const budget=m?.budget;
  el('mansaBudget').hidden=!budget;
  if(budget){
@@ -102,13 +107,66 @@ function render(){
  }
  el('recordMansa').disabled=!ready(m);
 }
+let refreshQueued=false;
 async function refresh(){
- if(busy)return;
+ if(busy){refreshQueued=true;return}
  busy=true;el('refreshLive').disabled=true;el('refreshLive').textContent='Checking…';
  try{const r=await fetch('/api/market',{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();if(d.schemaVersion!==2||!d.sources)throw Error('Invalid response');latestData=d;lastFetch=Date.now();render()}
  catch(e){if(latestData){for(const v of Object.values(latestData.sources)){if(v.data)v.status='stale';else if(v.status!=='not-configured')v.status='unavailable'}render()}else{set('liveStatus','Feed unavailable');el('liveStatus').className='connection error';set('liveTimestamp','Could not connect to the data service.');set('liveNotice','No valid response received. Use the recorded market intelligence section only as historical context.');} }
- finally{busy=false;el('refreshLive').disabled=false;el('refreshLive').textContent='Refresh rates'}
+ finally{busy=false;el('refreshLive').disabled=false;el('refreshLive').textContent='Refresh rates';if(refreshQueued){refreshQueued=false;refresh()}}
 }
+const keyDialog=el('mansaDialog');
+let changing=false;
+el('connectMansa').onclick=()=>{
+ set('mansaTitle',el('connectMansa').textContent);
+ set('mansaError','');
+ set('mansaMessage','');
+ el('mansaKey').value='';
+ keyDialog.showModal();
+};
+keyDialog.oncancel=event=>{if(changing)event.preventDefault()};
+keyDialog.onclose=()=>{el('mansaKey').value=''};
+el('cancelMansa').onclick=()=>keyDialog.close();
+async function changeMansa(action){
+ if(changing||!latestData?.localMansa)return;
+ const connect=action==='connect';
+ const input=el('mansaKey');
+ const body=JSON.stringify(connect?{action,key:input.value.trim()}:{action});
+ input.value='';
+ changing=true;
+ const controls=['saveMansa','cancelMansa','connectMansa','disconnectMansa','mansaKey'];
+ for(const id of controls)el(id).disabled=true;
+ set('saveMansa',connect?'Checking…':'Check and connect');
+ set('mansaError','');
+ set('mansaMessage','');
+ try{
+   const r=await fetch('/api/local/mansa',{method:'POST',mode:'same-origin',redirect:'error',cache:'no-store',
+     headers:{'Content-Type':'application/json','X-Monitor-Action':'mansa'},body,signal:AbortSignal.timeout(15000)});
+   const result=await r.json();
+   if(!r.ok){
+     if(result.budget&&latestData?.sources?.mansa){
+       latestData.sources.mansa.budget=result.budget;
+       render();
+     }
+     set(connect?'mansaError':'mansaMessage',result.message||'Connection unchanged. Check the local server.');
+     return;
+   }
+   if(connect)keyDialog.close();
+   set('mansaMessage',connect?'Mansa connected to this local server.':'Mansa disconnected.');
+   latestData.sources.mansa={status:'not-configured',data:null};
+   render();
+   await refresh();
+ }catch{
+   set(keyDialog.open?'mansaError':'mansaMessage','Could not confirm the change. Refresh to check the connection.');
+ }finally{
+   changing=false;
+   for(const id of controls)el(id).disabled=false;
+   set('saveMansa','Check and connect');
+   if(keyDialog.open)input.focus();
+ }
+}
+el('mansaForm').onsubmit=event=>{event.preventDefault();changeMansa('connect')};
+el('disconnectMansa').onclick=()=>changeMansa('disconnect');
 el('refreshLive').onclick=refresh;
 el('depthSide').onchange=depth;el('depthAmount').oninput=depth;
 el('useLiveCalc').onclick=()=>{

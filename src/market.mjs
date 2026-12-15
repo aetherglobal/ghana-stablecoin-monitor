@@ -191,9 +191,11 @@ export function createMarketService({fetcher=fetch,clock=Date.now,cache=null,res
     })().finally(()=>inflight.delete(k));
     inflight.set(k,work);return work;
   }
-  return async function market(env={}){
+  async function market(env={}){
     const keys=['quidax','book','bog','mansa','monierate'];
     const results=await Promise.all(keys.map(k=>pull(k,env)));
     return {schemaVersion:2,generatedAt:new Date(clock()).toISOString(),sources:Object.fromEntries(keys.map((k,i)=>[k,results[i]])),pollSeconds:60};
   };
+  market.getMansa=env=>pull('mansa',env);
+  return market;
 }
