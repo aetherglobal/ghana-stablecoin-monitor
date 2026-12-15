@@ -1,0 +1,14 @@
+{
+  "name": "ghana-stablecoin-monitor",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Read-only live Ghana USDT/GHS market intelligence",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env src/server.mjs",
+    "start": "node --env-file-if-exists=.env src/server.mjs",
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {"node": ">=22"}
+}

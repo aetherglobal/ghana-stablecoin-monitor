@@ -1,0 +1,12 @@
+import {readFile,mkdir,writeFile,copyFile} from 'node:fs/promises';
+const types={'index.html':'text/html; charset=utf-8','style.css':'text/css; charset=utf-8','app.js':'text/javascript; charset=utf-8','live.js':'text/javascript; charset=utf-8'};
+const assets={};
+for(const [file,type] of Object.entries(types)) assets['/'+file]={type,body:await readFile('public/'+file,'utf8')};
+await mkdir('dist/server',{recursive:true});
+await writeFile('dist/server/assets.generated.mjs','export const ASSETS='+JSON.stringify(assets)+';\n');
+await copyFile('src/market.mjs','dist/server/market.mjs');
+await copyFile('src/worker.mjs','dist/server/index.js');
+console.log('Worker built at dist/server/index.js');
+const market=(await readFile('src/market.mjs','utf8')).replace(/^export /gm,'');
+const worker=(await readFile('src/worker.mjs','utf8')).replace(/^import .*\n/gm,'');
+await writeFile('dist/server/index.js','const ASSETS='+JSON.stringify(assets)+';\n'+market+'\n'+worker+'\n');

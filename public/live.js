@@ -1,0 +1,69 @@
+(()=>{
+'use strict';
+const el=id=>document.getElementById(id);
+const fmt=(n,d=2)=>Number.isFinite(n)?n.toLocaleString('en-GH',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
+const cash=n=>Number.isFinite(n)?'GH₵'+fmt(n,4):'—';
+const percent=n=>Number.isFinite(n)?(n>=0?'+':'')+fmt(n,2)+'%':'—';
+const when=t=>t?new Date(t).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short',timeZone:'Africa/Accra'})+' GMT':'Timestamp not supplied';
+const set=(id,value)=>el(id).textContent=value;
+const statusText={current:'Current',retrieved:'Retrieved just now',stale:'Stale',unavailable:'Unavailable','not-configured':'Not configured','timestamp-unverified':'Timestamp unverified'};
+let latestData=null, busy=false, active=true, lastFetch=null;
+function tag(id,state){let x=el(id);x.textContent=statusText[state]||'Connecting';x.className='tag '+(state==='current'||state==='retrieved'?'good':'amber')}
+function ready(source){return source?.status==='current'&&source.data}
+function depth(){const source=latestData?.sources?.book,book=source?.data;tag('bookStatus',source?.status);const usable=source?.status==='current'||source?.status==='retrieved';
+ if(!book||!usable){set('bidDepth','—');set('askDepth','—');set('depthResult',book?'Displayed order-book observation is stale or timestamp-unverified. Refresh before estimating a fill.':'Order book unavailable. No depth is assumed.');return}
+ const sum=x=>x.reduce((n,v)=>n+v[1],0);set('bidDepth',fmt(sum(book.bids),2));set('askDepth',fmt(sum(book.asks),2));
+ const amount=Number(el('depthAmount').value),side=el('depthSide').value;
+ if(!(amount>0&&Number.isFinite(amount))){set('depthResult','Enter a positive USDT amount.');return}
+ let remaining=amount,total=0,filled=0;
+ for(const [price,vol] of (side==='buy'?book.asks:book.bids)){let take=Math.min(remaining,vol);total+=take*price;filled+=take;remaining-=take;if(remaining<1e-9)break}
+ if(filled===0){set('depthResult','No available levels on this side.');return}
+ const result='Estimated '+(side==='sell'?'proceeds':'cost')+': GH₵'+fmt(total,2)+' · VWAP '+cash(total/filled)+' / USDT. '+(remaining>1e-9?'Partial fill: '+fmt(filled)+' of '+fmt(amount)+' USDT.':'Full amount visible in sampled levels.');
+ set('depthResult',result);
+}
+function render(){
+ const sources=latestData?.sources??{}, q=sources.quidax, b=sources.bog, m=sources.mansa, t=q?.data,o=b?.data;
+ const qReady=ready(q), bReady=ready(b);
+ const label=el('liveStatus');label.className='connection '+(qReady?'live':'error');label.innerHTML='<i></i>';label.append(document.createTextNode(qReady?'Exchange feed current':q?.status==='stale'?'Stale exchange feed':'Exchange feed unavailable'));
+ set('liveTimestamp',t?'Market timestamp: '+when(t.time)+' · '+(statusText[q.status]||'Unknown'):'No validated exchange ticker');
+ set('liveSell',cash(t?.sell));set('liveBuy',cash(t?.buy));set('liveMid',cash(t?.mid));set('liveSellNote',statusText[q?.status]||'Unavailable');set('liveBuyNote',statusText[q?.status]||'Unavailable');
+ set('liveSpread',Number.isFinite(t?.spread)?'Spread '+cash(t.spread)+(Number.isFinite(t.mid)?' ('+fmt(t.spread/t.mid*100,2)+'%)':''):'Spread unavailable');
+ set('liveBog',cash(o?.mid));set('liveBogDate',o?'Reference date: '+o.date+' · '+statusText[b.status]:'Official reference unavailable');
+ set('livePremium',qReady&&bReady&&Number.isFinite(t.mid)&&Number.isFinite(o.mid)?percent((t.mid/o.mid-1)*100):'—');
+ let notes=[];
+ if(qReady){notes.push('Public Quidax venue quotation, not a market-wide P2P benchmark.')}
+ else{notes.push(q?.status==='stale'?'Last validated quotation shown; do not use it as a current quote.':'No validated live exchange rate; recorded benchmarks below remain separate.');if(q?.error)notes.push(q.error+'.')}
+ if(!bReady)notes.push('Official benchmark unavailable or stale; premium withheld.');
+ if(latestData?.generatedAt)notes.push('Server checked '+when(latestData.generatedAt)+'.');
+ set('liveNotice',notes.join(' '));el('useLiveCalc').disabled=!(qReady&&(Number.isFinite(t.sell)||Number.isFinite(t.buy)));
+ tag('quidaxSourceStatus',q?.status);tag('bogSourceStatus',b?.status);
+ depth();
+ tag('mansaStatus',m?.status);set('mansaMid',cash(m?.data?.mid));set('mansaPremium',ready(m)?percent((m.data.mid/m.data.official-1)*100):'—');
+ set('mansaDetail',m?.data?'Observation '+when(m.data.time)+' · '+statusText[m.status]+' · '+fmt(m.data.offers,0)+' sampled offers · '+(Number.isFinite(m.data.depth)?'US$'+fmt(m.data.depth,0):'unreported')+' sampled depth. Source: Mansa Markets.':m?.status==='not-configured'?'Enable the licensed Mansa data API via server-side configuration (MANSA_ENABLED and MANSA_API_KEY).':'Composite feed unavailable; no synthetic benchmark is generated.');
+ el('recordMansa').disabled=!ready(m);
+}
+async function refresh(){
+ if(busy)return;
+ busy=true;el('refreshLive').disabled=true;el('refreshLive').textContent='Checking…';
+ try{const r=await fetch('/api/market',{cache:'no-store',signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();if(d.schemaVersion!==2||!d.sources)throw Error('Invalid response');latestData=d;lastFetch=Date.now();render()}
+ catch(e){if(latestData){for(const v of Object.values(latestData.sources)){if(v.data)v.status='stale';else if(v.status!=='not-configured')v.status='unavailable'}render()}else{set('liveStatus','Feed unavailable');el('liveStatus').className='connection error';set('liveTimestamp','Could not connect to the data service.');set('liveNotice','No valid response received. Use the recorded market intelligence section only as historical context.');} }
+ finally{busy=false;el('refreshLive').disabled=false;el('refreshLive').textContent='Refresh rates'}
+}
+el('refreshLive').onclick=refresh;
+el('depthSide').onchange=depth;el('depthAmount').oninput=depth;
+el('useLiveCalc').onclick=()=>{
+ const t=latestData?.sources?.quidax?.data,b=latestData?.sources?.bog?.data;if(!t)return;
+ const side=el('calcSide').value,rate=t[side];if(!Number.isFinite(rate)){toast('No live quote for that side.');return}
+ el('calcRate').value=rate;if(ready(latestData.sources.bog))el('calcOfficial').value=b.mid;go('pricing');calculate();
+};
+// Existing manual capture is explicitly separate from live venue observations.
+el('recordMansa').onclick=()=>{
+ const x=latestData?.sources?.mansa?.data;if(!x||!ready(latestData.sources.mansa))return;
+ if(state.history.some(r=>r.time===x.time&&r.source===x.source)){toast('This observation is already recorded.');return}
+ state.history.push({time:x.time,buy:x.buy,sell:x.sell,mid:x.mid,official:x.official,offers:x.offers,depth:x.depth,venues:null,source:x.source,url:x.url});save();
+};
+el('autoRefresh').onchange=()=>{active=el('autoRefresh').checked;if(active)refresh()};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&active)refresh()});
+setInterval(()=>{if(active&&!document.hidden)refresh()},60000);
+refresh();
+})();
