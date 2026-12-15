@@ -15,6 +15,18 @@ Quidax is one venue, not a composite Ghana market rate. The app never silently s
 
 The **recorded market intelligence** area contains explicitly labelled initial December 2026 snapshots and lets you manually add quotes and benchmarks, import historical CSV records, and export JSON/CSV. Your manual entries remain in browser storage. The live exchange data is not silently mixed with recorded composite observations. Once Mansa is configured, use “Record latest composite observation” to add a sourced index point.
 
+## Local session with a hidden Mansa prompt
+
+Install Node.js 22 or newer. From the extracted repository folder, run the following in an interactive terminal on your computer.
+
+```sh
+npm run local
+```
+
+Paste the API key when prompted and press Enter. The terminal displays no characters. Press Enter with an empty prompt to skip Mansa. The launcher uses 127.0.0.1 on port 3000, skips the .env file and keeps the key in the server process for this session. It sends the key to Mansa over HTTPS when the dashboard requests market data. Never include the key in the command line.
+
+Open http://127.0.0.1:3000 and check the Mansa card. **Current** confirms a validated observation. If unavailable, inspect only `sources.mansa.error` at http://127.0.0.1:3000/api/market. For a 401 or 403 check your key and plan with Mansa. Press Ctrl+C to stop, then restart to try another key. If port 3000 is busy, stop the other instance before launching.
+
 ## Quick start (Node.js 22+)
 
 No dependencies or API credentials are needed for the public data sources.

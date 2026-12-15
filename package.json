@@ -10,7 +10,8 @@
     "build": "node scripts/build.mjs",
     "test": "node --test test/*.test.mjs",
     "start:proxy": "node --use-env-proxy --env-file-if-exists=.env src/server.mjs",
-    "verify:live": "node scripts/verify-live.mjs"
+    "verify:live": "node scripts/verify-live.mjs",
+    "local": "node scripts/local.mjs"
   },
   "engines": {
     "node": ">=22"
