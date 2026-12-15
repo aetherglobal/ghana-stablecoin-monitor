@@ -23,7 +23,12 @@
 <button class="text-button" id="recordMansa" disabled>Record latest composite observation</button></article></div>
 <article class="panel" id="monieratePanel" hidden>
 <div class="panel-head"><div><h2>Monierate USDT/GHS</h2><p id="monierateNote"></p></div><a href="https://docs.monierate.com/api-reference/rates/platforms" target="_blank" rel="noopener">API guide</a></div>
-<div style="overflow-x:auto"><table><thead><tr><th>Platform</th><th>Mode</th><th>Buy (GHS)</th><th>Sell (GHS)</th><th>Updated</th><th>Status</th></tr></thead><tbody id="monierateRows"></tbody></table></div>
+<div id="monierateControls" hidden>
+  <button type="button" class="button secondary" id="connectMonierate">Connect Monierate</button>
+  <button type="button" class="text-button" id="disconnectMonierate" hidden>Disconnect</button>
+  <p class="footnote" role="status" id="monierateMessage"></p>
+</div>
+<div id="monierateTable" style="overflow-x:auto" hidden><table><thead><tr><th>Platform</th><th>Mode</th><th>Buy (GHS)</th><th>Sell (GHS)</th><th>Updated</th><th>Status</th></tr></thead><tbody id="monierateRows"></tbody></table></div>
 </article>
 <div class="section-head"><h2>Recorded market intelligence</h2><span class="tag amber">Historical / manual</span></div>
 <div class="notice" id="freshness"><span class="notice-icon">i</span><div><strong>Recorded snapshots, not live prices</strong><span>Historical benchmark and saved provider quotations are retained independently of the live exchange feed.</span></div><button class="text-button" data-go="sources">Manage sources</button></div>
@@ -51,6 +56,21 @@
     <div class="dialog-actions">
       <button type="button" class="button secondary" id="cancelMansa">Cancel</button>
       <button type="submit" class="button primary" id="saveMansa">Check and connect</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="monierateDialog" aria-labelledby="monierateTitle">
+  <form id="monierateForm" method="dialog" autocomplete="off">
+    <div class="dialog-head"><h2 id="monierateTitle">Connect Monierate</h2></div>
+    <div class="form-fields">
+      <label>Monierate API key<input id="monierateKey" type="password" required maxlength="2048" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="Paste your key" autofocus></label>
+      <p class="bodycopy">Your local server keeps the key in memory for all tabs until you disconnect or stop the server. Closing this tab leaves Monierate connected.</p>
+      <p class="footnote">The check requests USDT/GHS platform quotes from Monierate. A failed check leaves the previous connection unchanged.</p>
+      <div id="monierateError" role="alert"></div>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="button secondary" id="cancelMonierate">Cancel</button>
+      <button type="submit" class="button primary" id="saveMonierate">Check and connect</button>
     </div>
   </form>
 </dialog>

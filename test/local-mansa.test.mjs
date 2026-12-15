@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Readable} from 'node:stream';
-import {localMansa} from '../src/local-mansa.mjs';
+import {localProvider} from '../src/local-provider.mjs';
 
 function request(key,headers={}){
   const body=Buffer.from(JSON.stringify(key===null?{action:'disconnect'}:{action:'connect',key}));
@@ -13,7 +13,7 @@ function request(key,headers={}){
 
 test('web session checks once, preserves a working connection and clears it on disconnect',async()=>{
   let count=0;
-  const session=localMansa(()=>++count,async(url,{headers})=>{
+  const session=localProvider('mansa',()=>++count,async(url,{headers})=>{
     if(headers.authorization!=='Bearer test-good')return new Response('test-bad',{status:401});
     return Response.json({currency:'GHS',stablecoin:'USDT',buy:12,sell:13,mid:12.5,
       official:12,confidence:'ok',as_of:Date.now()});
@@ -35,7 +35,7 @@ test('web session checks once, preserves a working connection and clears it on d
 
 test('unsafe posts and quota exhaustion never forward a key',async()=>{
   let calls=0,checks=0;
-  const session=localMansa(()=>{checks++;return null},async()=>{calls++});
+  const session=localProvider('mansa',()=>{checks++;return null},async()=>{calls++});
   for(const headers of [{origin:'https://example.com'},{'content-type':'text/plain'},{'x-monitor-action':''}]){
     assert.equal((await session.change(request('dummy',headers))).status,403);
   }

@@ -197,5 +197,6 @@ export function createMarketService({fetcher=fetch,clock=Date.now,cache=null,res
     return {schemaVersion:2,generatedAt:new Date(clock()).toISOString(),sources:Object.fromEntries(keys.map((k,i)=>[k,results[i]])),pollSeconds:60};
   };
   market.getMansa=env=>pull('mansa',env);
+  market.getMonierate=env=>pull('monierate',env);
   return market;
 }

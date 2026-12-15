@@ -55,8 +55,18 @@ function depth(){const source=latestData?.sources?.book,book=source?.data;tag('b
 function renderMonierate(){
  const feed=latestData?.sources?.monierate;
  const panel=el('monieratePanel');
- panel.hidden=!feed||feed.status==='not-configured';
- if(panel.hidden)return;
+ const local=latestData?.localMonierate===true;
+ const linked=!!feed&&feed.status!=='not-configured';
+ panel.hidden=!local&&!linked;
+ el('monierateControls').hidden=!local;
+ el('disconnectMonierate').hidden=!linked;
+ set('connectMonierate',linked?'Replace Monierate key':'Connect Monierate');
+ el('monierateTable').hidden=!linked;
+ if(!linked){
+   el('monierateRows').textContent='';
+   set('monierateNote','Connect Monierate to see individual platform quotes.');
+   return;
+ }
  const now=Date.parse(latestData.generatedAt)+Math.max(0,Date.now()-lastFetch);
  const rows=el('monierateRows');
  rows.replaceChildren();
@@ -115,58 +125,63 @@ async function refresh(){
  catch(e){if(latestData){for(const v of Object.values(latestData.sources)){if(v.data)v.status='stale';else if(v.status!=='not-configured')v.status='unavailable'}render()}else{set('liveStatus','Feed unavailable');el('liveStatus').className='connection error';set('liveTimestamp','Could not connect to the data service.');set('liveNotice','No valid response received. Use the recorded market intelligence section only as historical context.');} }
  finally{busy=false;el('refreshLive').disabled=false;el('refreshLive').textContent='Refresh rates';if(refreshQueued){refreshQueued=false;refresh()}}
 }
-const keyDialog=el('mansaDialog');
-let changing=false;
-el('connectMansa').onclick=()=>{
- set('mansaTitle',el('connectMansa').textContent);
- set('mansaError','');
- set('mansaMessage','');
- el('mansaKey').value='';
- keyDialog.showModal();
-};
-keyDialog.oncancel=event=>{if(changing)event.preventDefault()};
-keyDialog.onclose=()=>{el('mansaKey').value=''};
-el('cancelMansa').onclick=()=>keyDialog.close();
-async function changeMansa(action){
- if(changing||!latestData?.localMansa)return;
- const connect=action==='connect';
- const input=el('mansaKey');
- const body=JSON.stringify(connect?{action,key:input.value.trim()}:{action});
- input.value='';
- changing=true;
- const controls=['saveMansa','cancelMansa','connectMansa','disconnectMansa','mansaKey'];
- for(const id of controls)el(id).disabled=true;
- set('saveMansa',connect?'Checking…':'Check and connect');
- set('mansaError','');
- set('mansaMessage','');
- try{
-   const r=await fetch('/api/local/mansa',{method:'POST',mode:'same-origin',redirect:'error',cache:'no-store',
-     headers:{'Content-Type':'application/json','X-Monitor-Action':'mansa'},body,signal:AbortSignal.timeout(15000)});
-   const result=await r.json();
-   if(!r.ok){
-     if(result.budget&&latestData?.sources?.mansa){
-       latestData.sources.mansa.budget=result.budget;
-       render();
+function bindKeyDialog(name){
+  const provider=name.toLowerCase();
+  const keyDialog=el(provider+'Dialog');
+  let changing=false;
+  el('connect'+name).onclick=()=>{
+   set(provider+'Title',el('connect'+name).textContent);
+   set(provider+'Error','');
+   set(provider+'Message','');
+   el(provider+'Key').value='';
+   keyDialog.showModal();
+  };
+  keyDialog.oncancel=event=>{if(changing)event.preventDefault()};
+  keyDialog.onclose=()=>{el(provider+'Key').value=''};
+  el('cancel'+name).onclick=()=>keyDialog.close();
+  async function changeConnection(action){
+   if(changing||!latestData?.['local'+name])return;
+   const connect=action==='connect';
+   const input=el(provider+'Key');
+   const body=JSON.stringify(connect?{action,key:input.value.trim()}:{action});
+   input.value='';
+   changing=true;
+   const controls=['save'+name,'cancel'+name,'connect'+name,'disconnect'+name,provider+'Key'];
+   for(const id of controls)el(id).disabled=true;
+   set('save'+name,connect?'Checking…':'Check and connect');
+   set(provider+'Error','');
+   set(provider+'Message','');
+   try{
+     const r=await fetch('/api/local/'+provider,{method:'POST',mode:'same-origin',redirect:'error',cache:'no-store',
+       headers:{'Content-Type':'application/json','X-Monitor-Action':provider},body,signal:AbortSignal.timeout(15000)});
+     const result=await r.json();
+     if(!r.ok){
+       if(result.budget&&latestData?.sources?.[provider]){
+         latestData.sources[provider].budget=result.budget;
+         render();
+       }
+       set(connect?provider+'Error':provider+'Message',result.message||'Connection unchanged. Check the local server.');
+       return;
      }
-     set(connect?'mansaError':'mansaMessage',result.message||'Connection unchanged. Check the local server.');
-     return;
+     if(connect)keyDialog.close();
+     set(provider+'Message',name+(connect?' connected to this local server.':' disconnected.'));
+     latestData.sources[provider]={status:'not-configured',data:null};
+     render();
+     await refresh();
+   }catch{
+     set(keyDialog.open?provider+'Error':provider+'Message','Could not confirm the change. Refresh to check the connection.');
+   }finally{
+     changing=false;
+     for(const id of controls)el(id).disabled=false;
+     set('save'+name,'Check and connect');
+     if(keyDialog.open)input.focus();
    }
-   if(connect)keyDialog.close();
-   set('mansaMessage',connect?'Mansa connected to this local server.':'Mansa disconnected.');
-   latestData.sources.mansa={status:'not-configured',data:null};
-   render();
-   await refresh();
- }catch{
-   set(keyDialog.open?'mansaError':'mansaMessage','Could not confirm the change. Refresh to check the connection.');
- }finally{
-   changing=false;
-   for(const id of controls)el(id).disabled=false;
-   set('saveMansa','Check and connect');
-   if(keyDialog.open)input.focus();
- }
+  }
+  el(provider+'Form').onsubmit=event=>{event.preventDefault();changeConnection('connect')};
+  el('disconnect'+name).onclick=()=>changeConnection('disconnect');
 }
-el('mansaForm').onsubmit=event=>{event.preventDefault();changeMansa('connect')};
-el('disconnectMansa').onclick=()=>changeMansa('disconnect');
+bindKeyDialog('Mansa');
+bindKeyDialog('Monierate');
 el('refreshLive').onclick=refresh;
 el('depthSide').onchange=depth;el('depthAmount').oninput=depth;
 el('useLiveCalc').onclick=()=>{

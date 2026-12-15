@@ -5,3 +5,8 @@
 #mansaError{color:#984215}
 #mansaMessage:empty,#mansaError:empty{display:none}
 #mansaDialog .dialog-actions{flex-wrap:wrap}
+#monierateControls{margin:12px 0}
+#disconnectMonierate{margin-left:12px}
+#monierateError{color:#984215}
+#monierateMessage:empty,#monierateError:empty{display:none}
+#monierateDialog .dialog-actions{flex-wrap:wrap}

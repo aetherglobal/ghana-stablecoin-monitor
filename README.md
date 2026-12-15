@@ -21,13 +21,18 @@ The Multi-venue composite panel compares the Mansa USDT/GHS midpoint with both t
 
 If Mansa is unavailable or stale, both premiums are hidden. A missing or stale Bank of Ghana rate hides only its own comparison. Quidax availability does not affect Mansa. Recorded composite history continues to use the Mansa-supplied reference.
 
-## Connect Mansa from the localhost dashboard
+## Connect Mansa and Monierate from the localhost dashboard
 
-Run `npm start` without a Mansa key in the environment or .env. Open http://127.0.0.1:3000 and choose **Connect Mansa** in **Multi-venue composite**. Paste the raw key in the masked field and select **Check and connect**. To keep using Monierate, launch with `npm run local:monierate`, press Enter at the Mansa prompt and enter the Monierate key in the terminal.
+1. Run `npm start` and open http://127.0.0.1:3000. Leave the relevant API keys out of your environment and .env to use the website controls.
+2. Choose **Connect Monierate** in **Monierate USDT/GHS** above recorded market intelligence, or **Connect Mansa** in **Multi-venue composite**.
+3. Paste the raw key in the masked field and choose **Check and connect**. The dashboard clears the field immediately. Each provider connects independently.
+4. Choose **Replace Monierate key** or **Replace Mansa key** to change a connection. A failed check leaves the previous connection intact. **Disconnect** affects only the selected provider. Reload other tabs to clear previously displayed data.
 
-The Node server validates each new key with one normal, budgeted Mansa request. A valid observation seeds the hourly cache. Check the displayed freshness before using it. **Replace Mansa key** preserves the current connection if verification fails. **Disconnect** drops the active server connection. Reload other tabs to clear previously displayed data. Saved observations and the daily attempt counter remain.
+Monierate verification requests USDT/GHS platform quotes. A valid key without usable platform data cannot establish a connection. The check does not request paid mid-market quotes or use the Mansa budget. Mansa verification uses one normal budgeted request. Each successful check seeds the corresponding cache. Check freshness before using a quote.
 
-Use this only on a trusted, single-user computer. The connection is shared across browsers and tabs using that local server. Closing a tab leaves it connected. Stop the server with Ctrl+C to end the session. The app does not persist the key in files, exports or browser storage. Decline browser password-saving prompts and avoid sharing network traces. The server receives the key via a same-origin JSON POST to `/api/local/mansa` over loopback and sends it to Mansa via HTTPS. This route is disabled with a startup key, trusted proxy mode, non-loopback binding or a Worker deployment. Never expose the local server via a tunnel or proxy.
+Use this only on a trusted, single-user computer. All tabs and browsers using the same local server share its connections until you disconnect or stop the server with Ctrl+C. Closing a tab leaves them active. Saved observations and the daily Mansa attempt counter remain after disconnect. The app does not persist website keys in files, exports or browser storage. Decline browser password-saving prompts and avoid sharing network traces.
+
+The server receives keys via same-origin JSON POST to `/api/local/monierate` or `/api/local/mansa` over loopback. It sends each key only to its provider via HTTPS. A startup key disables website controls for that provider only. Both routes are disabled in trusted proxy mode, on non-loopback bindings and on Worker deployments. Never expose the local server via a tunnel or proxy.
 
 ## Local session with a hidden Mansa prompt
 
@@ -72,7 +77,7 @@ For Cloudflare Workers, bind a Durable Object namespace named `MANSA_BUDGET` to 
 
 ## Optional Monierate platform quotes
 
-Use `npm run local:monierate` to enter Mansa first and Monierate second. Press Enter at either hidden prompt to skip it. Paste the raw key without a prefix. The launcher keeps keys in memory until exit. The regular `npm run local` command only prompts for Mansa. For `npm start` use an untracked .env with MONIERATE_ENABLED=true and MONIERATE_API_KEY set locally.
+As an alternative to website entry, use `npm run local:monierate` to enter Mansa first and Monierate second. Press Enter at either hidden prompt to skip it. Paste the raw key without a prefix. The launcher keeps keys in memory until exit. The regular `npm run local` command only prompts for Mansa. For `npm start` use an untracked .env with MONIERATE_ENABLED=true and MONIERATE_API_KEY set locally.
 
 The server sends the [api_key header](https://docs.monierate.com/authentication) to the [platforms endpoint](https://docs.monierate.com/api-reference/rates/platforms) for ticker usdtghs, at most once a minute per process during normal polling. Monierate describes this endpoint as non-billable. Confirm current terms with your account. Market availability varies. HTTP 400 may mean the ticker is unavailable. For 401 or 403 check the key and account permissions. An empty or invalid response yields no price.
 
